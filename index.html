@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1420">
+  <meta name="description" content="MSI X670E Gaming Plus WiFi + Ryzen 5 9600X için aranabilir BIOS ayar rehberi. Her ayarın menü yolu, önerilen değeri ve detaylı açıklaması.">
+  <title>MSI X670E BIOS Ayar Rehberi</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Üst çubuk -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-logo">⚙️</span>
+        <div class="brand-text">
+          <h1>X670E BIOS Rehberi</h1>
+          <p>Ryzen 5 9600X · Gaming Plus WiFi</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="menuToggle" class="icon-btn" aria-label="Menüyü aç/kapat" title="Menü">☰</button>
+        <button id="themeToggle" class="icon-btn" aria-label="Tema değiştir" title="Tema">🌙</button>
+      </div>
+    </div>
+
+    <!-- Arama -->
+    <div class="search-wrap">
+      <span class="search-icon">🔎</span>
+      <input id="search" type="search" inputmode="search" autocomplete="off"
+             placeholder="Ayar, menü veya kelime ara… (örn. EXPO, Curve, Secure Boot)">
+      <button id="searchClear" class="search-clear" aria-label="Aramayı temizle" hidden>✕</button>
+    </div>
+
+    <!-- Öncelik filtreleri -->
+    <div class="filters" id="priorityFilters">
+      <button class="chip chip-all is-active" data-priority="all">Tümü</button>
+      <button class="chip chip-critical" data-priority="critical"><span class="dot"></span>Değiştir</button>
+      <button class="chip chip-optional" data-priority="optional"><span class="dot"></span>Tercih/Test</button>
+      <button class="chip chip-keep" data-priority="keep"><span class="dot"></span>Koru</button>
+      <button class="chip chip-info" data-priority="info"><span class="dot"></span>Bilgi</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Menü ağacı (yan panel / mobil çekmece) -->
+    <aside class="sidebar" id="sidebar" aria-label="Menü ağacı">
+      <div class="sidebar-header">
+        <span>BIOS Menü Ağacı</span>
+        <button id="sidebarClose" class="icon-btn sidebar-close" aria-label="Kapat">✕</button>
+      </div>
+      <nav id="menuTree" class="menu-tree"></nav>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- İçerik -->
+    <main class="content">
+      <!-- Sistem özeti -->
+      <section class="sys-card" id="sysCard"></section>
+
+      <!-- Özet istatistik -->
+      <div class="stats" id="stats"></div>
+
+      <!-- Sonuç sayacı -->
+      <div class="result-bar">
+        <span id="resultCount"></span>
+        <button id="resetAll" class="link-btn" hidden>Filtreleri temizle</button>
+      </div>
+
+      <!-- Ayar listesi -->
+      <div id="results" class="results"></div>
+
+      <!-- Boş durum -->
+      <div id="empty" class="empty" hidden>
+        <div class="empty-emoji">🤔</div>
+        <p>Aramanla eşleşen ayar bulunamadı.</p>
+        <button class="btn" id="emptyReset">Filtreleri sıfırla</button>
+      </div>
+
+      <footer class="footer">
+        <p>Kaynak: kişisel BIOS ayar tablosu · <strong>MSI X670E Gaming Plus WiFi</strong> · BIOS E7E16AMS</p>
+        <p class="disclaimer">⚠️ Bu öneriler bu belirli sisteme (9600X, tek CCD, hava soğutma, EXPO 6000 CL30) göredir. Kendi donanımına uyarlarken dikkatli ol; overclock/undervolt ayarları teste tabidir.</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Detay modalı (mobilde tam ekran) -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" aria-label="Kapat">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <button id="toTop" class="to-top" aria-label="Yukarı çık" hidden>↑</button>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
