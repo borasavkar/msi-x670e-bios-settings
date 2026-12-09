@@ -1,508 +1,433 @@
 /*
  * MSI X670E BIOS Ayar Rehberi — Veri Dosyası
  * ------------------------------------------------------------------
- * Kaynak: "Bios Tablosu.xlsx" (Claude sayfası ana referans;
- * Gemini / BORA / New Start sayfalarındaki detaylar birleştirildi).
+ * Sistem: MSI X670E Gaming Plus WiFi + Ryzen 5 9600X + RX 9070 XT + 32 GB (2×16 GB) DDR5-6000 CL30
  *
  * priority değerleri:
- *   "critical" 🔴  → Mutlaka değiştir / kritik ayar
- *   "optional" 🟡  → Tercihe / teste bağlı
- *   "keep"     🟢  → Bu şekilde kalsın / doğrula
+ *   "critical" 🔴  → Her BIOS güncellemesinden sonra mutlaka değiştir
+ *   "optional" 🟡  → Tercihe / Faz 2 testine bağlı
+ *   "keep"     🟢  → Fabrika varsayılanında bırak / sadece doğrula
  *   "info"     ⚪  → Sadece bilgi ekranı
  *
- * Her ayar:
- *   name     : Ayar ismi
- *   menu     : Menü yolu (dizi) — kırıntı (breadcrumb) olarak gösterilir
- *   current  : Mevcut (fabrika/şu anki) değer
- *   rec      : Önerilen değer
- *   priority : Yukarıdaki 4 değerden biri
- *   desc     : Kısa açıklama
- *   detail   : (opsiyonel) Detaylı açıklama / neden
+ * checklist alanı (opsiyonel):
+ *   key       : localStorage için sabit benzersiz kimlik
+ *   phase     : 1 (Güncelleme sonrası hemen girilecekler) | 2 (İsteğe bağlı ince ayar / sorun giderme)
+ *   step      : BIOS içinde yukarıdan aşağıya gezme sırası
+ *   section   : Checklist grup başlığı
+ *   action    : "change" (Değiştir) | "verify" (Kontrol Et / Doğrula) | "tune" (Test Ederek Dene)
+ *   searchKey : MSI BIOS içinde Ctrl+F (Search) ile aratılacak tam İngilizce terim
  */
 
 const BIOS_DATA = {
   system: {
-    board: "MSI X670E Gaming Plus WiFi",
-    bios: "E7E16AMS (MS-7E16) · 21.05.2026",
+    board: "MSI X670E Gaming Plus WiFi (MS-7E16)",
+    bios: "Click BIOS (E7E16AMS serisi)",
     cpu: "AMD Ryzen 5 9600X — 6 çekirdek / 12 thread (Zen 5, tek CCD)",
-    ram: "DDR5 EXPO 6000 MT/s CL30",
-    gpu: "NVIDIA RTX 5060 Ti",
+    ram: "32 GB (2×16 GB) DDR5 EXPO 6000 MT/s CL30 (Dual Channel)",
+    gpu: "AMD Radeon RX 9070 XT",
     cooler: "Hava soğutucu (Air cooling)",
     storage: "Samsung 990 Pro (Windows) · KIOXIA Exceria · Seagate 2TB · WD 2TB · Samsung 860 · Samsung 840",
-    usage: "Oyun + Yazılım geliştirme (Android Studio / emülatör)"
+    usage: "Oyun + Yazılım geliştirme (Android Studio / emülatör / WSL2)"
   },
+
+  guides: {
+    preUpdate: [
+      {
+        icon: "⚠️",
+        title: "Eski BIOS Profilleri (.ocb) Yeni Sürümde Çalışmaz",
+        text: "MSI M-Flash ile BIOS güncellediğinde tüm ayarlar sıfırlanır ve eski sürümden USB'ye kaydettiğin OC Profile dosyaları sürüm farkı nedeniyle yüklenemez. Güncelleme biter bitmez F7 ile Advanced Mode'a geçip aşağıdaki listeyi sırayla uygula."
+      },
+      {
+        icon: "🔑",
+        title: "Windows Hello PIN & BitLocker Kontrolü",
+        text: "BIOS güncellemesi fTPM'i sıfırlayabilir. Windows'ta BitLocker / Cihaz Şifrelemesi açıksa kurtarma anahtarının Microsoft hesabında yedekli olduğundan emin ol. İlk açılışta Windows PIN'ini Microsoft şifrenle yenilemen istenebilir."
+      },
+      {
+        icon: "⏱️",
+        title: "İlk F10 Sonrası 40–60 Sn Sarı Işık Normaldir",
+        text: "Ayarları kaydedip çıktıktan sonraki İLK açılışta anakart 32 GB DDR5 belleği sıfırdan eğiteceği için 40–60 saniye sürebilir (DRAM LED yanar, kapatma!). 2. açılıştan itibaren Memory Context Restore devreye girer ve PC ~10 saniyede açılır."
+      }
+    ],
+    postUpdate: [
+      {
+        icon: "⚡",
+        title: "Görev Yöneticisi → Performans → Bellek",
+        text: "Hız: 6000 MT/s ve Toplam Bellek: 32.0 GB görünmeli (iGPU kapatıldığı için 'Donanıma Ayrılmış' bellek ~500+ MB yerine ~70–100 MB seviyesine iner)."
+      },
+      {
+        icon: "🧩",
+        title: "Görev Yöneticisi → Performans → CPU",
+        text: "Sağ altta 'Sanallaştırma: Etkin' yazmalı (Android Studio emülatör ve WSL2 için)."
+      },
+      {
+        icon: "🎮",
+        title: "AMD Software: Adrenalin Edition",
+        text: "Sistemde tek GPU olarak RX 9070 XT görünmeli (dahili Radeon Graphics kapalı) ve AMD Smart Access Memory (SAM) 'Etkin' olmalı."
+      },
+      {
+        icon: "🔬",
+        title: "ZenTimings veya HWiNFO64 (İsteğe Bağlı Detay Kontrol)",
+        text: "MCLK = 3000 MHz · UCLK = 3000 MHz (1:1 senkron) · FCLK = 2000 MHz."
+      }
+    ]
+  },
+
+  /* Referans sekmesinde varsayılan olarak daraltılacak (tümü Auto→Auto olan) alt menü grupları */
+  collapsibleGroups: [
+    "OC › Voltage Setting",
+    "OC › Advanced DRAM Configuration › Main Timing",
+    "OC › Advanced DRAM Configuration › Sub Timing",
+    "OC › Advanced DRAM Configuration › Turn Around Timing",
+    "OC › Advanced DRAM Configuration › Training",
+    "OC › Advanced DRAM Configuration › Bus Config",
+    "OC › Advanced DRAM Configuration › PMU",
+    "OC › DigitALL Power"
+  ],
 
   settings: [
     /* ============================================================
        1) EZ MODE (açılış ekranı — F7 ile Advanced'e geçilir)
        ============================================================ */
     { name: "GAME BOOST", menu: ["EZ Mode"], current: "Kapalı", rec: "Kapalı", priority: "keep",
-      desc: "Otomatik aşırı-hız (auto-OC); voltajı zorlar.",
-      detail: "Kullanmıyoruz çünkü performansı Precision Boost Overdrive (PBO) + Curve Optimizer ile daha kontrollü ve serin şekilde alacağız. GAME BOOST gereksiz voltaj basar." },
-    { name: "A-XMP", menu: ["EZ Mode"], current: "—", rec: "Kullanma", priority: "keep",
-      desc: "Intel XMP bellek profili.",
-      detail: "Senin kitin AMD EXPO. A-XMP yerine EXPO profilini kullanacağız." },
-    { name: "EXPO (kutu seçimi)", menu: ["EZ Mode"], current: "Seçili değil", rec: "Profile 1", priority: "critical",
-      desc: "RAM'i 6000 MT/s CL30'a çıkarmanın hızlı yolu (OC menüsündekiyle aynı).",
-      detail: "Bu, sistemdeki EN kritik tek ayar. EXPO açılmazsa RAM 4800 JEDEC hızında (yavaş) kalır. EXPO Profile 1 seçildiğinde bellek otomatik 6000 CL30'a, Infinity Fabric 2000 MHz'e, oran 1:1'e ayarlanır." },
+      desc: "Otomatik aşırı-hız (auto-OC); gereksiz yüksek voltaj verir.",
+      detail: "Kesinlikle kapalı kalsın. Performansı PBO + Curve Optimizer (-15) ile çok daha serin ve kontrollü şekilde alıyoruz." },
+    { name: "A-XMP", menu: ["EZ Mode"], current: "Kapalı", rec: "Kullanma", priority: "keep",
+      desc: "Intel XMP bellek profili; EXPO kitinde kullanılmaz." },
+    { name: "EXPO (EZ Mode kutusu)", menu: ["EZ Mode"], current: "Seçili değil", rec: "F7 → OC menüsünden aç", priority: "info",
+      desc: "OC menüsündeki EXPO ile birebir aynı ayardır.",
+      detail: "BIOS açılınca doğrudan F7 tuşuyla Advanced Mode'a geçip tüm ayarları OC menüsünden tek seferde yapıyoruz." },
     { name: "fTPM 2.0", menu: ["EZ Mode"], current: "ON", rec: "ON", priority: "keep",
-      desc: "Windows 11 / BitLocker için gerekli TPM.", },
-    { name: "ErP Ready", menu: ["EZ Mode"], current: "OFF", rec: "OFF", priority: "optional",
-      desc: "OFF = kapalıyken USB şarj / Wake-on-LAN çalışır.",
-      detail: "Bilgisayar kapalıyken USB'den şarj etmek veya ağ/klavye ile uyandırmak istiyorsan OFF kalsın. Maksimum güç tasarrufu istiyorsan Enabled yapılabilir." },
+      desc: "Windows 11 / güvenlik için gerekli donanımsal TPM (varsayılan açık)." },
+    { name: "ErP Ready", menu: ["EZ Mode"], current: "OFF", rec: "OFF (Tercih)", priority: "optional",
+      desc: "OFF = PC kapalıyken USB şarj / Wake-on-LAN çalışır.",
+      detail: "PC kapalıyken klavye/fare/kulaklık ışıkları tamamen sönsün ve sıfır güç çeksin istersen Enabled yapabilirsin." },
     { name: "HD Audio Controller", menu: ["EZ Mode"], current: "ON", rec: "ON", priority: "keep",
-      desc: "Anakart ses çıkışı." },
+      desc: "Anakart ses yongası." },
     { name: "AHCI / RAID", menu: ["EZ Mode"], current: "AHCI", rec: "AHCI", priority: "keep",
-      desc: "Disk modu; RAID kurmuyorsan doğru olan AHCI." },
+      desc: "Disk çalışma modu; RAID kurmuyorsan AHCI kalmalı." },
     { name: "CSM / UEFI", menu: ["EZ Mode"], current: "UEFI", rec: "UEFI", priority: "keep",
-      desc: "Saf UEFI; Secure Boot için şart." },
-    { name: "EZ LED Control", menu: ["EZ Mode"], current: "ON", rec: "ON", priority: "optional",
-      desc: "Anakart RGB kontrolü. Tercihe bağlı." },
+      desc: "Saf UEFI modu; Secure Boot ve Smart Access Memory için zorunlu." },
+    { name: "EZ LED Control", menu: ["EZ Mode"], current: "ON", rec: "Tercih", priority: "optional",
+      desc: "Anakart RGB/LED aydınlatma anahtarı." },
 
     /* ============================================================
-       2) OC MENÜSÜ — Ana Liste (en kritik bölüm)
+       2) OC MENÜSÜ — Ana Liste (Bellek & Hızlı Açılış)
        ============================================================ */
-    { name: "OC Explore Mode", menu: ["OC", "Ana Liste"], current: "Expert", rec: "Expert", priority: "keep",
-      desc: "Tüm OC seçeneklerini gösterir. Expert kalmalı ki gelişmiş ayarlar görünsün." },
+    { name: "OC Explore Mode", menu: ["OC", "Ana Liste"], current: "Normal", rec: "Expert", priority: "critical",
+      checklist: { key: "oc-explore", phase: 1, step: 1, section: "1. OC — Bellek & Hızlı Açılış", action: "change", searchKey: "OC Explore Mode" },
+      desc: "Tüm gelişmiş bellek ve işlemci seçeneklerini görünür yapar.",
+      detail: "BIOS sıfırlandığında 'Normal' gelebilir. İlk adım olarak 'Expert' seç ki aşağıdaki FCLK, UCLK ve DRAM alt menüleri eksiksiz açılsın." },
     { name: "CPU Ratio Apply Mode", menu: ["OC", "Ana Liste"], current: "All Core", rec: "All Core", priority: "keep",
-      desc: "Çarpanın tüm çekirdeklere uygulanma biçimi." },
+      desc: "Çarpan uygulama modu (Auto çarpanla kullanılmaz)." },
     { name: "CPU Ratio", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Otomatik boost (~5.4 GHz). Elle girme — PBO yönetecek." },
+      desc: "Sabit çarpan girme — dinamik boost (~5.4 GHz) için PBO yönetecek." },
     { name: "Adjusted CPU Frequency", menu: ["OC", "Ana Liste"], current: "3900 MHz", rec: "—", priority: "info",
-      desc: "Anlık taban frekans göstergesi (sadece bilgi)." },
+      desc: "Taban frekans bilgi satırı." },
     { name: "X3D Gaming Mode", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Sadece X3D (3D V-Cache) işlemcilerde işe yarar. 9600X'te gereksiz." },
-    { name: "TDP to 105W", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Opsiyonel", priority: "optional",
-      desc: "Güç bütçesini artırır; PBO Motherboard limiti zaten bunu kapsıyor.",
-      detail: "İstersen açabilirsin ama PBO Limits = Motherboard seçtiğimizde güç limitleri zaten yükseliyor, ayrıca gerek yok." },
+      desc: "Sadece X3D / çift CCD işlemciler içindir; 9600X'te kesinlikle kapalı kalmalı (açılırsa SMT'yi kapatıp 6 thread'e düşürür!)." },
+    { name: "TDP to 105W", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Disabled (PBO yönetiyor)", priority: "keep",
+      desc: "65W → 105W hazır profil. PBO Limits = Motherboard + 85°C tavanı kullandığımız için ayrıca açmaya gerek yok." },
     { name: "FCH Base Clock (MHz)", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "BCLK; 100 MHz'de kalmalı. Kesinlikle elleme." },
+      desc: "BCLK taban saati (100 MHz); dokunma." },
     { name: "Optimized Performance Profile", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "—" },
+      desc: "AMD hazır Hynix profili; kendi EXPO profilimiz varken Auto kalmalı." },
     { name: "A-XMP", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Intel XMP; EXPO kitinde kullanılmaz." },
+      desc: "Intel XMP; EXPO kullandığımız için Disabled." },
     { name: "EXPO", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Profile 1", priority: "critical",
-      desc: "RAM'i 4800 → 6000 CL30 yapar. ANA AYAR.",
-      detail: "EZ Mode'daki EXPO ile aynı ayar. Profile 1 seçince DRAM Speed, FCLK ve UCLK oranları otomatik en verimli değere gelir." },
-    { name: "DRAM Speed", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "EXPO açınca otomatik 6000 olur." },
-    { name: "Adjusted DRAM Speed", menu: ["OC", "Ana Liste"], current: "4800 MT/s", rec: "—", priority: "info",
-      desc: "EXPO sonrası 6000 gösterecek (sadece bilgi)." },
-    { name: "FCLK Frequency", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Infinity Fabric hızı; EXPO ile 1:1 senkron (2000 MHz).",
-      detail: "AM5 platformunda (Ryzen 5 9600X) Infinity Fabric için en stabil ve performanslı 'altın nokta' 2000 MHz'dir. EXPO açıldığında anakart bunu otomatik 2000'e kilitler. İstersen manuel 2000 MHz de girebilirsin; oyunlardaki anlık FPS düşüşlerini (stutter) azaltır. Auto yeterli." },
-    { name: "UCLK DIV1 MODE", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Bellek/UMC oranı; Auto = 1:1 (UCLK = MEMCLK).",
-      detail: "1:1 çalışma modu, gecikmeyi (latency) doğrudan düşürür ve ≤6000-6400 MT/s için idealdir. EXPO ile Auto zaten 1:1 seçer. İstersen manuel 'UCLK=MEMCLK' olarak kilitleyebilirsin." },
+      checklist: { key: "expo", phase: 1, step: 2, section: "1. OC — Bellek & Hızlı Açılış", action: "change", searchKey: "EXPO" },
+      desc: "32 GB (2×16 GB) DDR5 RAM'i 4800 MT/s → 6000 MT/s CL30 hızına çıkarır.",
+      detail: "Sistemdeki en yüksek performans farkını yaratan ana ayar. Açılmazsa RAM 4800 JEDEC hızında yavaş çalışır. Profile 1 seçildiğinde voltaj (~1.35V) ve CL30 ana gecikmeleri otomatik yüklenir." },
+    { name: "DRAM Speed", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto (EXPO ile 6000)", priority: "keep",
+      desc: "EXPO Profile 1 seçilince otomatik DDR5-6000 olur." },
+    { name: "Adjusted DRAM Speed", menu: ["OC", "Ana Liste"], current: "4800 MT/s", rec: "6000 MT/s (Bilgi)", priority: "info",
+      desc: "EXPO seçildikten sonra 6000 MT/s gösterir." },
+    { name: "FCLK Frequency", menu: ["OC", "Ana Liste"], current: "Auto", rec: "2000 MHz", priority: "critical",
+      checklist: { key: "fclk", phase: 1, step: 3, section: "1. OC — Bellek & Hızlı Açılış", action: "change", searchKey: "FCLK Frequency" },
+      desc: "Infinity Fabric hızı — DDR5-6000 için en verimli tatlı nokta (3:2 oranı).",
+      detail: "DDR5-6000'de gerçek bellek saati 3000 MHz'dir; Zen 5'te Infinity Fabric için en düşük gecikmeli ve stabil değer 2000 MHz'dir. Auto çoğu zaman 2000 seçse de BIOS güncellemelerinde farklı değere kaymaması için elle 2000 MHz sabitlemek en doğrusudur." },
+    { name: "UCLK DIV1 MODE", menu: ["OC", "Ana Liste"], current: "Auto", rec: "UCLK=MEMCLK", priority: "critical",
+      checklist: { key: "uclk", phase: 1, step: 4, section: "1. OC — Bellek & Hızlı Açılış", action: "change", searchKey: "UCLK DIV1 MODE" },
+      desc: "Bellek kontrolcüsü ile RAM'i gerçek 1:1 moduna (3000:3000 MHz) kilitler.",
+      detail: "Bazı AGESA güncellemelerinde 'Auto' bırakıldığında anakart kazara UCLK=MEMCLK/2 (2:1 yarı hız) moduna düşüp oyun performansını baltalayabilir. Elle 'UCLK=MEMCLK' seçerek gerçek 1:1 çalışmayı garantiye alıyoruz." },
     { name: "Fclk VDCI Mode Pref", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Infinity Fabric voltaj/veri arayüzü tercihi." },
-    { name: "Latency Killer", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto (istersen Enabled)", priority: "optional",
-      desc: "Gecikmeyi düşüren ek mod; test ederek denenebilir." },
-    { name: "High-Efficiency Mode", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Enabled (Faz 2, test)", priority: "optional",
-      desc: "Yeni BIOS'un 'EXPO Ultra Low Latency' özelliği.",
-      detail: "Sistem stabil olduktan sonra (Faz 2) denenmeli. Yeni mikrokodda aşırı yük yaratmaması için başlangıçta [Tightest] yerine [Tight] / [Tighter] seçilmesi önerilir." },
+      desc: "Infinity Fabric veri arayüzü tercihi." },
+    { name: "Memory Context Restore", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Enabled", priority: "critical",
+      checklist: { key: "mcr", phase: 1, step: 5, section: "1. OC — Bellek & Hızlı Açılış", action: "change", searchKey: "Memory Context Restore" },
+      desc: "PC'nin en hızlı şekilde (~10 sn) açılması için RAM eğitimini hafızada tutar (Adım 6 ile birlikte!).",
+      detail: "32 GB DDR5 sistemde bu ayar kapalıysa her açılışta 35–50 sn bellek eğitimi beklenir. 'Enabled' yaparak POST süresini ~10 saniyeye indiriyoruz. ÇOK ÖNEMLİ KURAL: Mavi ekran (BSOD) almamak için hemen bir sonraki adımdaki 'Power Down Enable' ayarını da mutlaka 'Enabled' yap!" },
+    { name: "Latency Killer", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto (Faz 2: Enabled)", priority: "optional",
+      checklist: { key: "latency-killer", phase: 2, step: 23, section: "Faz 2 — İsteğe Bağlı İnce Ayarlar", action: "tune", searchKey: "Latency Killer" },
+      desc: "Zen 5 bellek gecikmesini düşüren MSI modu (isteğe bağlı test ayarı).",
+      detail: "Zen 5 mimarisindeki L3/bellek gecikmesini birkaç nanosaniye iyileştirir. İlk kurulum (Faz 1) sorunsuz çalıştıktan sonra denenebilir." },
+    { name: "High-Efficiency Mode", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Auto (Faz 2: Enabled → Tight)", priority: "optional",
+      checklist: { key: "high-efficiency", phase: 2, step: 22, section: "Faz 2 — İsteğe Bağlı İnce Ayarlar", action: "tune", searchKey: "High-Efficiency Mode" },
+      desc: "DDR5 ikincil/üçüncül alt gecikmelerini otomatik sıkılaştırır.",
+      detail: "Sistem Faz 1 ayarlarıyla tamamen stabil çalıştıktan sonra ekstra %3–5 oyun performansı için açılabilir. Açtığında 'Memory Timing Preset' olarak [Tightest] seçme (çökme yapabilir); [Balance] veya [Tight] en güvenli tatlı noktadır. Açarsan Power Down Enable'ın hâlâ Enabled kaldığını kontrol et." },
     { name: "Memory Try It !", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Hazır timing denemesi; EXPO varken gerekmez." },
-    { name: "Memory Context Restore", menu: ["OC", "Ana Liste"], current: "Auto", rec: "Enabled (opsiyonel)", priority: "optional",
-      desc: "Bellek eğitim verilerini kaydederek açılışı (POST) hızlandırır.",
-      detail: "Enabled yapılırsa her açılışta bellek yeniden eğitilmez, bilgisayarın açılış süresi ciddi oranda kısalır. Nadiren stabilite sorunu yaratabilir; sorun olursa Disabled yap." },
+      desc: "Hazır RAM OC deneme listesi; EXPO varken kapalı kalmalı." },
     { name: "Memory Changed Detect", menu: ["OC", "Ana Liste"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "Bellek donanımı değişince uyarır." },
+      desc: "RAM sökülüp takılınca yeni donanımı algılar." },
     { name: "Software Inspection Workaround", menu: ["OC", "Ana Liste"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Dış yazılımların BIOS ayarlarını ezmesini denetler.",
-      detail: "Not: Bazı kaynaklar Windows'taki programların (MSI Center vb.) PBO ayarlarını bozmaması için Enabled önerir. Sorun yaşamıyorsan Disabled kalabilir." },
+      desc: "Windows yazılımlarının BIOS okumalarını denetler; sorun yoksa Disabled." },
 
     /* ============================================================
        OC › Voltaj Ayarları (Voltage Setting) — hepsi Auto
        ============================================================ */
-    { name: "CPU Core Voltage", menu: ["OC", "Voltage Setting"], current: "1.30V / Auto", rec: "Auto", priority: "keep",
-      desc: "EXPO/PBO otomatik yönetir. Curve Optimizer kullandığımız için elle girme." },
-    { name: "CPU NB/SoC Voltage", menu: ["OC", "Voltage Setting"], current: "1.024V / Auto", rec: "Auto", priority: "keep",
-      desc: "SoC voltajı; ≤1.30V güvenli. Auto bırak." },
-    { name: "VDD MISC Voltage", menu: ["OC", "Voltage Setting"], current: "1.101V / Auto", rec: "Auto", priority: "keep", desc: "—" },
+    { name: "CPU Core Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "PBO + Curve Optimizer yönetir; kesinlikle elle sabit voltaj girme." },
+    { name: "CPU NB/SoC Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "EXPO ile otomatik ayarlanır (≤1.30V güvenli sınır içindedir). Auto bırak." },
+    { name: "VDD MISC Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "Auto bırak." },
     { name: "DRAM High Voltage Mode", menu: ["OC", "Voltage Setting"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Aşırı RAM OC için; 6000 CL30'da gerek yok." },
-    { name: "DRAM Voltage", menu: ["OC", "Voltage Setting"], current: "1.10V / Auto", rec: "Auto", priority: "keep",
-      desc: "EXPO açınca ~1.35V'u otomatik verir." },
-    { name: "DRAM VDDQ Voltage", menu: ["OC", "Voltage Setting"], current: "1.10V / Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "DRAM VPP Voltage", menu: ["OC", "Voltage Setting"], current: "1.80V / Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "CPU VDDIO Voltage", menu: ["OC", "Voltage Setting"], current: "1.10V / Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "CPU 1P8 Voltage", menu: ["OC", "Voltage Setting"], current: "1.806V / Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "CHIPSET Core Voltage", menu: ["OC", "Voltage Setting"], current: "1.036V / Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "CHIPSET 1P8 Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
+      desc: "1.43V+ ekstrem RAM OC içindir; 6000 CL30'da kapalı kalmalı." },
+    { name: "DRAM Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "EXPO Profile 1 seçilince ~1.35V otomatik verilir." },
+    { name: "DRAM VDDQ Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "EXPO otomatik yönetir." },
+    { name: "DRAM VPP Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "Auto (1.80V)." },
+    { name: "CPU VDDIO Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "EXPO otomatik yönetir." },
+    { name: "CPU 1P8 Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "Auto bırak." },
+    { name: "CHIPSET Core Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "Auto bırak." },
+    { name: "CHIPSET 1P8 Voltage", menu: ["OC", "Voltage Setting"], current: "Auto", rec: "Auto", priority: "keep", desc: "Auto bırak." },
 
     /* ============================================================
-       3) OC › Advanced DRAM Configuration (timing'ler)
-       EXPO açınca bu değerler otomatik CL30 profiline döner.
-       Hepsi Auto kalsın, elle girme. Mevcut = 4800 JEDEC değerleri.
+       3) OC › Advanced DRAM Configuration
        ============================================================ */
-    // Main Timing
-    { name: "tCL", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "40", rec: "Auto", priority: "keep",
-      desc: "CAS Latency → EXPO ile 30 olur." },
-    { name: "tRCDWR", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "39", rec: "Auto", priority: "keep", desc: "RAS→CAS yazma gecikmesi." },
-    { name: "tRCDRD", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "39", rec: "Auto", priority: "keep", desc: "RAS→CAS okuma gecikmesi." },
-    { name: "tRP", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "39", rec: "Auto", priority: "keep", desc: "Row Precharge." },
-    { name: "tRAS", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "77", rec: "Auto", priority: "keep", desc: "Row Active süresi." },
-    { name: "tRC", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "116", rec: "Auto", priority: "keep", desc: "Row Cycle." },
+    // Misc — Power Down Enable (MCR ile birlikte ZORUNLU!)
+    { name: "Power Down Enable", menu: ["OC", "Advanced DRAM Configuration", "Misc"], current: "Auto", rec: "Enabled", priority: "critical",
+      checklist: { key: "power-down", phase: 1, step: 6, section: "1. OC — Bellek & Hızlı Açılış", action: "change", searchKey: "Power Down Enable" },
+      desc: "Memory Context Restore (MCR) açıkken mavi ekranı önleyen zorunlu eşlikçi ayar!",
+      detail: "En kolay bulma yolu: BIOS'ta Ctrl+F tuşuna basıp 'Power Down' yazmak (veya OC › Advanced DRAM Configuration › en alttaki Misc bölümüne inmek). MSI AM5 anakartlarda MCR = Enabled iken Power Down Enable 'Auto' bırakılıp bir şekilde kapanırsa Windows açılışta MEMORY_MANAGEMENT mavi ekranı verir. Hızlı ve %100 stabil açılış için MCR = Enabled + Power Down Enable = Enabled ikilisini birlikte sabitle!" },
+    { name: "Diğer DRAM Misc Ayarları (Gear Down Mode, TSME, Data Scramble, Interleaving, Address Hash, BankSwap)", menu: ["OC", "Advanced DRAM Configuration", "Misc"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Sinyal bütünlüğü ve adresleme ayarları; EXPO ile Auto bırakılmalı." },
+
+    // Main Timing (daraltılabilir grup)
+    { name: "tCL", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "40 (JEDEC)", rec: "Auto (EXPO → 30)", priority: "keep",
+      desc: "CAS Latency; EXPO Profile 1 ile otomatik 30 olur." },
+    { name: "tRCDWR", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "39", rec: "Auto", priority: "keep", desc: "RAS→CAS yazma gecikmesi (EXPO yönetir)." },
+    { name: "tRCDRD", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "39", rec: "Auto", priority: "keep", desc: "RAS→CAS okuma gecikmesi (EXPO yönetir)." },
+    { name: "tRP", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "39", rec: "Auto", priority: "keep", desc: "Row Precharge (EXPO yönetir)." },
+    { name: "tRAS", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "77", rec: "Auto", priority: "keep", desc: "Row Active süresi (EXPO yönetir)." },
+    { name: "tRC", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "116", rec: "Auto", priority: "keep", desc: "Row Cycle (EXPO yönetir)." },
     { name: "tWR", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "72", rec: "Auto", priority: "keep", desc: "Write Recovery." },
-    { name: "tRFC1", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "708", rec: "Auto", priority: "keep", desc: "Refresh süresi." },
-    { name: "tRFC2", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "384", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "tRFCSB", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "312", rec: "Auto", priority: "keep", desc: "—" },
+    { name: "tRFC1 / tRFC2 / tRFCSB", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "708 / 384 / 312", rec: "Auto", priority: "keep", desc: "Yenileme (Refresh) süreleri." },
     { name: "tREFI", menu: ["OC", "Advanced DRAM Configuration", "Main Timing"], current: "9347", rec: "Auto", priority: "keep", desc: "Refresh aralığı." },
     // Sub Timing
-    { name: "tRTP", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "18", rec: "Auto", priority: "keep", desc: "Read→Precharge." },
-    { name: "tRRDL", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "12", rec: "Auto", priority: "keep", desc: "Sıra-sıra (aynı bank grubu)." },
-    { name: "tRRDS", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "8", rec: "Auto", priority: "keep", desc: "Sıra-sıra (farklı bank grubu)." },
-    { name: "tFAW", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "32", rec: "Auto", priority: "keep", desc: "Four Activate Window." },
-    { name: "tWTRL", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "24", rec: "Auto", priority: "keep", desc: "Write→Read (long)." },
-    { name: "tWTRS", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "6", rec: "Auto", priority: "keep", desc: "Write→Read (short)." },
+    { name: "tRTP / tRRDL / tRRDS / tFAW / tWTRL / tWTRS", menu: ["OC", "Advanced DRAM Configuration", "Sub Timing"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "İkincil bellek zamanlamaları; EXPO (ve açarsan High-Efficiency Mode) otomatik yönetir." },
     // Turn Around Timing
-    { name: "tRDRDSCL", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "5", rec: "Auto", priority: "keep", desc: "Okuma turnaround." },
-    { name: "tRDRDSC / SD / DD", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "1 / 6 / 6", rec: "Auto", priority: "keep", desc: "Okuma-okuma geçişleri." },
-    { name: "tWRWRSCL", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "17", rec: "Auto", priority: "keep", desc: "Yazma turnaround." },
-    { name: "tWRWRSC / SD / DD", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "1 / 15 / 15", rec: "Auto", priority: "keep", desc: "Yazma-yazma geçişleri." },
-    { name: "tWRRD", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "7", rec: "Auto", priority: "keep", desc: "Yazma→Okuma." },
-    { name: "tRDWR", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "20", rec: "Auto", priority: "keep", desc: "Okuma→Yazma." },
-    // Misc / Training / Bus / PMU
-    { name: "Misc Ayarları (Power Down Enable, Gear Down Mode, TSME, Data Scramble, Chipselect Interleaving, Address Hash Bank/CS, BankSwapMode, Bank Refresh Mode)", menu: ["OC", "Advanced DRAM Configuration", "Misc"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Bellek davranış ayarları; EXPO yönetir.",
-      detail: "New Start notu: Data Scramble = Enabled, TSME = Disabled önerilir. EXPO ile Auto zaten uygun değerleri seçer." },
-    { name: "DDR Training Options (DFE Read Training, PDA Enumerate, TX/RX DFE Taps, PPT Control, Runtime Reduction, RX/TX Burst Length, RX2D/TX2D TrainOpt)", menu: ["OC", "Advanced DRAM Configuration", "Training"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Sinyal eğitimi; otomatik bırakılmalı." },
-    { name: "DDR Bus Config (CS/CK/CA/DQ drive strengths, ODT impedance, Dram ODT RTT_NOM/WR/PARK, CA/CK/CS ODT Group A/B)", menu: ["OC", "Advanced DRAM Configuration", "Bus Config"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Sürücü gücü / empedans; otomatik." },
-    { name: "DDR PMU Training (Read/Write Preamble, PHY VrefDAC0/1, PMU DQ Vref, ARdPtrInitVal)", menu: ["OC", "Advanced DRAM Configuration", "PMU"], current: "Auto / 0", rec: "Auto", priority: "keep",
-      desc: "Düşük seviye bellek eğitimi." },
-    { name: "DDR Turnaround (Read/Write Drift Adjustment)", menu: ["OC", "Advanced DRAM Configuration", "PMU"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
+    { name: "tRDRDSCL / tWRWRSCL / tWRRD / tRDWR ve geçiş zamanlamaları", menu: ["OC", "Advanced DRAM Configuration", "Turn Around Timing"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Okuma/yazma yön değiştirme gecikmeleri; Auto bırak." },
+    // Training / Bus / PMU
+    { name: "DDR Training Options", menu: ["OC", "Advanced DRAM Configuration", "Training"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Sinyal eğitimi parametreleri; otomatik kalmalı." },
+    { name: "DDR Bus Config (ODT / Drive Strengths)", menu: ["OC", "Advanced DRAM Configuration", "Bus Config"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Bellek veri yolu empedans ayarları; otomatik kalmalı." },
+    { name: "DDR PMU Training & Turnaround", menu: ["OC", "Advanced DRAM Configuration", "PMU"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Düşük seviye PMU eğitim ayarları; otomatik kalmalı." },
 
     /* ============================================================
        4) OC › DigitALL Power (VRM ayarları — hepsi Auto)
        ============================================================ */
-    { name: "CPU Loadline Calibration Control", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Yük altında voltaj düşüşü (vdroop) telafisi." },
-    { name: "CPU Over Voltage / Over Current Protection", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep", desc: "Koruma sınırları." },
-    { name: "CPU Switching Frequency", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep", desc: "VRM anahtarlama frekansı." },
-    { name: "CPU VRM Over Temperature Protection", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep", desc: "VRM ısı koruması." },
-    { name: "CPU NB/SoC LLC / OCP / Switching Freq", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep", desc: "SoC tarafı VRM." },
-    { name: "VR 12VIN OCP Expander", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
+    { name: "CPU Loadline Calibration Control (LLC)", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Yük altında voltaj düşüşü (vdroop) dengesi; Curve Optimizer ile Auto en doğrusudur." },
+    { name: "CPU & SoC Over Voltage / Over Current / Over Temp Protection", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "VRM güvenlik korumaları; açık/Auto kalmalı." },
+    { name: "CPU & SoC Switching Frequency / VR 12VIN OCP", menu: ["OC", "DigitALL Power"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "VRM anahtarlama frekansı; Auto bırak." },
 
     /* ============================================================
-       5) OC › Advanced CPU Configuration
+       5) OC › Advanced CPU Configuration (CPU, SVM & PBO Tek Merkez!)
        ============================================================ */
-    { name: "GFX Clock Frequency", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "İşlemci içindeki dahili grafik biriminin (iGPU) frekansı.",
-      detail: "GFX frekansını manuel zorlamak gereksiz güç tüketimine ve ısı artışına neden olur. Harici RTX kullandığın için Auto ideal." },
-    { name: "Config TDP", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "PSS Support", menu: ["OC", "Advanced CPU Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "CPU güç durumları (P-state). Açık kalmalı." },
-    { name: "PPC Adjustment", menu: ["OC", "Advanced CPU Configuration"], current: "PState 0", rec: "PState 0", priority: "keep", desc: "—" },
-    { name: "NX Mode", menu: ["OC", "Advanced CPU Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "Güvenlik (DEP / No-Execute). Açık kalsın." },
-    { name: "AVX / AVX2 / AVX512 Control", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Auto", priority: "keep", desc: "Komut setleri." },
-    { name: "L3 DFLL Stretch Mode", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
+    { name: "SVM Mode", menu: ["OC", "Advanced CPU Configuration"], current: "Enabled (Varsayılan)", rec: "Enabled", priority: "keep",
+      checklist: { key: "svm", phase: 1, step: 7, section: "2. OC — İşlemci, Sanallaştırma & PBO", action: "verify", searchKey: "SVM Mode" },
+      desc: "AMD donanımsal sanallaştırma (AMD-V) — Android Studio emülatör, WSL2 ve Docker için ŞART.",
+      detail: "Güncel MSI BIOS sürümlerinde fabrika varsayılanı olarak 'Enabled' gelir ama yazılım geliştirdiğin için bu menüye girmişken açık olduğunu gözünle doğrula. (Derindeki AMD CBS menüsüne inmeye gerek yoktur, buradaki ayar ana anahtardır.)" },
     { name: "FCH Spread Spectrum", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Disabled", priority: "critical",
-      desc: "Elektromanyetik paraziti (EMI) azaltmak için frekansı hafifçe dalgalandırır.",
-      detail: "Curve Optimizer (undervolt) kullandığımız için ÖNEMLİ: Disabled yapılmalı. Frekansı kaya gibi sabit tutarak Curve Optimizer ayarının kararsızlaşıp çökmesini engeller. (Tablonun birden çok sayfasında Disabled olarak revize edilmiş kritik ayardır.)" },
+      checklist: { key: "spread-spectrum", phase: 1, step: 8, section: "2. OC — İşlemci, Sanallaştırma & PBO", action: "change", searchKey: "Spread Spectrum" },
+      desc: "EMI azaltmak için taban saatte yapılan küçük dalgalanmayı kapatır; BCLK'yi tam 100.0 MHz sabitler.",
+      detail: "Açıkken taban saat 99.8 MHz civarında hafifçe gezinir. Disabled yaparak tüm saat çarpanlarının tam 100.0 MHz üzerinden temiz çalışmasını sağlıyoruz." },
+    { name: "PSS Support", menu: ["OC", "Advanced CPU Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
+      desc: "CPU güç/frekans durumları (Cool'n'Quiet P-states); açık kalmalı." },
+    { name: "PPC Adjustment", menu: ["OC", "Advanced CPU Configuration"], current: "PState 0", rec: "PState 0", priority: "keep", desc: "Varsayılan P-state tavanı." },
+    { name: "NX Mode", menu: ["OC", "Advanced CPU Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
+      desc: "Donanımsal bellek koruma biti (Windows için zorunlu, açık kalsın)." },
+    { name: "AVX / AVX2 / AVX512 Control", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Zen 5'in tam 512-bit AVX-512 üniteleri açık kalmalı (Auto)." },
+    { name: "GFX Clock Frequency / Config TDP / L3 DFLL", menu: ["OC", "Advanced CPU Configuration"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "Harici RX 9070 XT kullandığımız ve iGPU'yu kapattığımız için Auto kalmalı." },
 
     /* ============================================================
-       6) OC › … › AMD Overclocking › Precision Boost Overdrive
-       (senin "tam ayar" seçimin)
+       6) OC › Advanced CPU Configuration › AMD Overclocking (PBO)
+       Not: Tüm PBO ayarlarını TEK YERDEN (OC menüsü altından) yap!
        ============================================================ */
-    { name: "Precision Boost Overdrive (PBO)", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Advanced", rec: "Advanced", priority: "critical",
-      desc: "Alt seçenekleri (güç limitleri + Curve Optimizer) açar.",
-      detail: "Advanced seçilmeden alttaki ince ayarlar (PBO Limits, Curve Optimizer, Thermal Limit) görünmez. Performansımızın kalbi bu menü." },
-    { name: "PBO Limits", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Auto", rec: "Motherboard", priority: "critical",
-      desc: "Güç sınırlarını (PPT/TDC/EDC) açar; 6 çekirdek için güvenli.",
-      detail: "Motherboard seçilince işlemci fabrika limitlerinden biraz daha fazla güç çekebilir ve boost daha uzun sürer. 6 çekirdekli 9600X + güçlü X670E VRM için son derece güvenli." },
-    { name: "PBO Scalar Ctrl", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "İşlemcinin voltaj dayanıklılık çarpanı.",
-      detail: "Alternatif (Gemini): İşlemci ömrünü korumak için Manual / 1x yapılabilir; anakartın gereksiz yüksek voltaj vermesini engeller. Auto da güvenlidir." },
-    { name: "CPU Boost Clock Override", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Disabled", rec: "Sonra +100/+200 MHz", priority: "optional",
-      desc: "Maksimum boost frekans limitini birkaç yüz MHz aşmayı dener.",
-      detail: "Curve Optimizer stabil olduğu doğrulandıktan sonra (Faz 2) +100 veya +200 MHz eklenerek boost tavanı yükseltilebilir. Başlangıçta Disabled kalsın." },
-    { name: "Platform Thermal Throttle Ctrl / Limit", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Auto", rec: "Manual → 85°C", priority: "optional",
-      desc: "İşlemcinin çıkabileceği maksimum sıcaklık tavanı.",
-      detail: "Hava soğutmada 85°C'ye sabitlemek, performans kaybı yaşatmadan sistemi serin tutar ve yaz sıcağına karşı kalkan olur. (Fabrika limiti 95°C.)" },
-    { name: "Curve Optimizer", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "All Cores / Positive / 0", rec: "All Cores · Negative · 15", priority: "critical",
-      desc: "İşlemci voltaj eğrisini optimize eder (undervolt).",
-      detail: "Aynı performansı çok daha düşük voltaj ve sıcaklıkla verir → daha serin + daha yüksek boost. All Cores · Negative · 15 ile başla; sistem stabil kalırsa test ederek -20 / -25'e kadar indirilebilir. Çok agresif değer (ör. -30) açılışta çökmelere / mavi ekranlara yol açabilir." },
-    { name: "GFX Curve Optimizer", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Disable", rec: "Disable", priority: "keep",
-      desc: "iGPU için eğri; harici ekran kartı kullandığın için gereksiz." },
-    { name: "Curve Shaper (Min/Low/Med/High/Max × Low/Med/High Temp)", menu: ["OC", "AMD Overclocking", "Precision Boost Overdrive"], current: "Hepsi Auto", rec: "Auto", priority: "keep",
-      desc: "İleri seviye sıcaklık-frekans eğrisi. Uzman ayarı; Auto kalsın." },
+    { name: "Precision Boost Overdrive (PBO)", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Auto", rec: "Advanced", priority: "critical",
+      checklist: { key: "pbo", phase: 1, step: 9, section: "2. OC — İşlemci, Sanallaştırma & PBO", action: "change", searchKey: "Precision Boost Overdrive" },
+      desc: "Güç limitleri, 85°C sıcaklık tavanı ve Curve Optimizer alt seçeneklerini açar.",
+      detail: "ÖNEMLİ İPUCU: MSI BIOS'ta PBO hem 'OC › Advanced CPU Configuration' içinde hem de 'Settings › Advanced › AMD Overclocking' altında görünür. Çakışma olmaması ve F10 kayıt özetinde görünmesi için tüm PBO ayarlarını yalnızca OC menüsü içindeki yerden yap! BIOS sıfırlandığında 'Auto' gelir → 'Advanced' seç." },
+    { name: "PBO Limits", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Auto", rec: "Motherboard", priority: "critical",
+      checklist: { key: "pbo-limits", phase: 1, step: 10, section: "2. OC — İşlemci, Sanallaştırma & PBO", action: "change", searchKey: "PBO Limits" },
+      desc: "9600X'in 65W (88W PPT) fabrika kısıtlamasını kaldırıp çoklu çekirdek boost süresini uzatır.",
+      detail: "Gradle/Android derlemelerinde ve ağır oyunlarda işlemcinin güç limitine takılıp frekans kısmasını önler. Hava soğutma kullandığın için hemen alttaki 85°C termal limitle birlikte kullanılması şarttır — böylece hem tam performans hem güvenli sıcaklık elde edilir." },
+    { name: "PBO Scalar Ctrl", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "FIT voltaj çarpanı; işlemci silikon ömrünü korumak için Auto (1x) bırakılmalı." },
+    { name: "Platform Thermal Throttle Ctrl / Limit", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Auto (95°C)", rec: "Manual → 85", priority: "critical",
+      checklist: { key: "thermal-limit", phase: 1, step: 11, section: "2. OC — İşlemci, Sanallaştırma & PBO", action: "change", searchKey: "Platform Thermal Throttle" },
+      desc: "Hava soğutmada işlemci sıcaklık tavanını 95°C yerine güvenli ve sessiz 85°C'ye sabitler.",
+      detail: "'Platform Thermal Throttle Ctrl' ayarını [Manual] yapıp açılan kutuya [85] yaz. PBO Limits = Motherboard açtığımız için ağır derleme yüklerinde işlemcinin 95°C'ye vurup fanları çıldırtmasını sıfır oyun performansı kaybıyla engeller." },
+    { name: "Curve Optimizer", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Disabled / 0", rec: "All Cores · Negative · 15", priority: "critical",
+      checklist: { key: "curve-optimizer", phase: 1, step: 12, section: "2. OC — İşlemci, Sanallaştırma & PBO", action: "change", searchKey: "Curve Optimizer" },
+      desc: "İşlemci voltaj-frekans eğrisini düşürür (undervolt): daha düşük ısı + daha yüksek boost hızı!",
+      detail: "Curve Optimizer → [All Cores], Sign → [Negative], Magnitude → [15]. -15 hemen her Ryzen 5 9600X silikonunda kutudan çıktığı gibi kaya gibi stabildir. (Daha önce kendi işlemcinde -20 veya -25 test edip doğruladıysan yukarıdaki kişisel not kutusuna yazdığın değeri girebilirsin.)" },
+    { name: "CPU Boost Clock Override", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Disabled", rec: "Disabled (Faz 2: Positive +100/+200 MHz)", priority: "optional",
+      checklist: { key: "boost-override", phase: 2, step: 24, section: "Faz 2 — İsteğe Bağlı İnce Ayarlar", action: "tune", searchKey: "CPU Boost Clock Override" },
+      desc: "Tek çekirdek tavan frekansını 5.45 GHz üzerine (+100 / +200 MHz) taşır.",
+      detail: "İlk kurulumda Disabled bırak. Sistem stabil çalışıyorsa Faz 2'de Enabled (Positive) → 100 veya 200 MHz deneyebilirsin. Not: CO -15/-20 ile birlikte +200 MHz bazı işlemcilerde boşta/hafif yükte kararsızlık yapabilir; yaparsa Disabled'a dön." },
+    { name: "GFX Curve Optimizer", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Disable", rec: "Disable", priority: "keep",
+      desc: "Dahili GPU eğrisi; iGPU kapalı ve RX 9070 XT takılı olduğu için Disable." },
+    { name: "Curve Shaper", menu: ["OC", "Advanced CPU Configuration", "Precision Boost Overdrive"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "15 noktalı ileri seviye sıcaklık/frekans eğrisi; Curve Optimizer yeterli olduğu için Auto." },
 
     /* ============================================================
-       7) OC › … › AMD Overclocking › Diğer Alt Menüler
+       7) OC › AMD Overclocking › Diğer & AMD CBS (Referans)
        ============================================================ */
-    { name: "Manual CPU Overclocking (CPU Frequency / Voltage)", menu: ["OC", "AMD Overclocking", "Diğer"], current: "0 / 0", rec: "Boş bırak", priority: "keep",
-      desc: "Sabit (all-core) OC; PBO kullandığımız için kullanma." },
-    { name: "CPU Core Count Control / SMT Control", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "6 çekirdek / 12 thread açık kalsın.",
-      detail: "SMT sayesinde her çekirdek aynı anda 2 iş yapar → çok-görevli performans artar. Kapatmak sadece özel sunucu/ekstrem test senaryolarında işe yarar. Hem kod yazıp hem oyun oynadığın için 12 thread'in tamamı açık kalmalı (Auto)." },
-    { name: "Prochot VRM Throttling / Peak Current Control", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto (Prochot: Enabled)", priority: "keep",
-      desc: "VRM ısınınca / aşırı akımda koruma.",
-      detail: "6 çekirdekli 9600X + güçlü X670E VRM ile bu koruma neredeyse hiç tetiklenmez (VRM o kadar ısınmaz). Ama bedava bir güvenlik sigortası — Prochot VRM Throttling açık (Enabled/Auto) kalsın. Peak Current Control = Auto." },
-    { name: "DDR & Infinity Fabric (DDR5 Nitro Mode dahil)", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "EXPO yönetir. Nitro Mode dahil Auto kalsın." },
-    { name: "VDDG / VDDP Voltage Control", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep", desc: "Fabric / IO voltajları." },
-    { name: "SoC/Uncore OC Mode", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Enabled", rec: "Bırak (Enabled)", priority: "keep",
-      desc: "Varsayılan; SoC voltaj kilidini açar." },
-    { name: "SoC Voltage", menu: ["OC", "AMD Overclocking", "Diğer"], current: "0 / Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "LN2 Mode", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Disabled / Auto", priority: "keep",
-      desc: "Sıvı Azot (Liquid Nitrogen) modu.",
-      detail: "LN2, işlemci korumalarını KALDIRAN ekstrem overclock modudur — normal kullanımda açık olması KÖTÜdür. Kesinlikle kapalı (Disabled) kalmalı. Auto zaten kapalı davranır." },
-    { name: "VDD Misc / LCLK Frequency Control", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "Onboard Voltage Control (VDDIO / VPP)", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
+    { name: "Manual CPU Overclocking", menu: ["OC", "AMD Overclocking", "Diğer"], current: "0 / 0", rec: "Boş bırak", priority: "keep",
+      desc: "Sabit frekans/voltaj OC; PBO'yu devre dışı bırakacağı için dokunma." },
+    { name: "CPU Core Count / SMT Control", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto (6C / 12T açık)", priority: "keep",
+      desc: "12 thread'in tamamı hem oyun hem Android Studio için açık kalmalı." },
+    { name: "Prochot VRM Throttling / Peak Current", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "VRM aşırı ısı koruması; güvenlik sigortası olarak Auto bırak." },
+    { name: "DDR & Infinity Fabric / Nitro Mode", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "6000 MT/s 1:1 için Nitro Mode ayarlarıyla oynamaya gerek yok; Auto." },
+    { name: "LN2 Mode", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto / Disabled", priority: "keep",
+      desc: "Sıvı azot ekstrem OC modu (korumaları kapatır); kesinlikle açma." },
     { name: "ECO Mode", menu: ["OC", "AMD Overclocking", "Diğer"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Düşük güç modu; PBO ile çelişir, kullanma." },
-
-    /* ============================================================
-       8) OC › … › AMD CBS (çekirdek/sistem)
-       ============================================================ */
-    { name: "Prefetcher settings (L1/L2 Stream, L1 Stride/Region/Burst, L2 Up-Down)", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Önbellek ön-getirme (prefetch) ayarları." },
-    { name: "Core Watchdog Timer Enable", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep", desc: "—" },
-    { name: "Core Performance Boost", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "CPU boost; açık kalmalı." },
-    { name: "Global C-state Control", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled / Auto", priority: "keep",
-      desc: "Boşta güç tasarrufu (çekirdek uyku).",
-      detail: "PBO'nun yüksek frekanslara çıkabilmesi için boşta çekirdekleri uyutur. Enabled/Auto açık kalmalı." },
-    { name: "Power Supply Idle Control", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Güç kaynağı boşta davranışı.",
-      detail: "Eski güç kaynakları için 'Typical Current Idle', yeni modeller için 'Low Current Idle' uygundur. Emin değilsen Auto." },
-    { name: "Opcache Control", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled / Auto", priority: "keep",
-      desc: "İşlemcinin çözülmüş komutları önbellekte tutması.",
-      detail: "İşlemcinin aynı komutları tekrar tekrar çözmekle vakit kaybetmesini önler. Varsa Enabled, yoksa Auto." },
-    { name: "Streaming Stores Control", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled / Auto", priority: "keep",
-      desc: "Devasa veri kaplamalarının önbellek yönetimi.",
-      detail: "Açık dünya oyunlarında (RDR2, Bannerlord vb.) veri trafiğinin tıkanmasını engeller." },
-    { name: "SVM Enable", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled", priority: "critical",
-      desc: "AMD donanımsal sanallaştırma (AMD-V).",
-      detail: "Android Studio emülatörleri, WSL2, Docker ve sanal makineler için ŞART. Yazılım geliştirdiğin için Enabled yapılmalı." },
-    { name: "Latency Under Load (LUL)", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "%100 yük altında bellek gecikmesi/bant genişliği dengesi.",
-      detail: "UCLK=MEMCLK (1:1) ve FCLK 2000 MHz zaten veri yolunu en geniş haline getirdi. Bu ince trafik dengesini AGESA'ya bırakmak (Auto) en profesyonel seçim; Enabled bant genişliğini düşürebilir, Disabled tam yükte darboğaz yaratabilir." },
+      desc: "Düşük güç kısıtlama modu; PBO kullandığımız için Auto." },
+    { name: "Core Performance Boost & Global C-state Control", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto (Açık)", priority: "keep",
+      desc: "Tek çekirdek boost ve boşta uyku tasarrufu için açık (Auto) kalmalı." },
+    { name: "Power Supply Idle Control / Opcache / Streaming Stores / Prefetchers", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "AGESA varsayılanları Zen 5 için en doğru değerleri otomatik seçer." },
     { name: "ACPI SRAT L3 Cache As NUMA", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "L3 önbelleği NUMA domaini olarak tanıtma.",
-      detail: "Bu özellik çift CCD işlemciler (9900X/9950X) için önemlidir. 9600X tek CCD'dir — 6 çekirdek zaten tek 32 MB L3 havuzunu paylaşır, bölünecek ikinci bir önbellek yok. Auto ideal." },
-    { name: "TSME", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Disabled", priority: "optional",
-      desc: "Transparent SME (bellek şifreleme).",
-      detail: "New Start sayfası Disabled öneriyor; masaüstü oyun/geliştirme kullanımında gerekmez, küçük performans yükünü kaldırır." },
-    { name: "Data Scramble", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled", priority: "keep",
-      desc: "Bellek veri karıştırma (sinyal bütünlüğü). Enabled kalsın." },
-    { name: "IOMMU", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled / Auto", priority: "optional",
-      desc: "Donanım seviyesinde bellek sanallaştırma / DMA koruması.",
-      detail: "İki işe yarar: (1) Sanal makineye ekran kartını doğrudan atama (PCIe passthrough) — sıfır performans kaybıyla. (2) DMA Protection: zararlı bir USB/aygıtın RAM'e yetkisiz erişimini (DMA saldırısı) donanım seviyesinde engeller. Standart geliştirme + emülatör için Auto yeterlidir; passthrough veya DMA Protection istiyorsan Enabled yap." },
-    { name: "DMA Protection", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Enabled", priority: "optional",
-      desc: "Direct Memory Access saldırılarına karşı donanımsal koruma.",
-      detail: "Görünür olması için IOMMU = Enabled gerekir. Üst düzey donanımsal güvenlik kalkanı sağlar." },
-    { name: "PCIe ARI Support / Enumeration", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "PCIe Alternative Routing-ID.",
-      detail: "FPS'e, oyun veya derleme sürelerine hiçbir olumlu/olumsuz etkisi yoktur. Auto en doğru ve kaygısız seçenek." },
-    { name: "PSPP Policy", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto (perf. için Disabled)", priority: "optional",
-      desc: "PCIe hız/güç politikası (cihaz boştayken hızı düşürür).",
-      detail: "Maksimum performans/sıfır gecikme isteniyorsa Disabled tercih edilebilir: PCIe hattının sürekli 'vites değiştirmesi' RDR2, Bannerlord, NBA 2K26 gibi ağır oyunlarda mikro takılmalara (stutter / DPC latency) yol açabilir. Güç tasarrufu önemliyse Auto kalsın." },
-    { name: "TDP / PPT / Thermal / TDC / EDC / PROCHOT Control", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Güç ve termal limit mekanizmaları; PBO bunları yönetir.",
-      detail: "Güvenlik mekanizmalarının AMD standartlarında çalışması için Auto bırakılmalı. (İleri kullanıcı notu: EDC manuel 170 A, PPT 142 W gibi değerler denenebilir ama Auto güvenlidir.)" },
-    { name: "Mixed DIMM config extended NUMA domain", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto / Disabled", priority: "keep",
-      desc: "Uyumsuz/farklı kapasitede RAM'ler için NUMA eşleştirme.",
-      detail: "Farklı marka/kapasitede (ör. 16 GB + 8 GB) bellekler için tasarlanmıştır. Uyumlu bir kit (2×16 GB gibi) + tek CCD işlemci kullandığında hiçbir işlevi yoktur. Auto veya Disabled fark etmez." },
+      desc: "Sadece çift CCD işlemcileri ilgilendirir; 9600X tek CCD (tek 32 MB L3) olduğu için Auto." },
+    { name: "TSME (Transparent SME)", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto (istersen Disabled)", priority: "optional",
+      desc: "Donanımsal RAM şifreleme; Auto genelde kapalı tutar, birkaç ns gecikme için Disabled seçilebilir." },
+    { name: "IOMMU & DMA Protection", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto (veya Enabled)", priority: "optional",
+      desc: "Donanımsal DMA bellek koruması ve PCIe passthrough desteği." },
+    { name: "PSPP Policy", menu: ["OC", "AMD Overclocking", "AMD CBS"], current: "Auto", rec: "Auto", priority: "optional",
+      desc: "PCIe hız/güç yönetimi. RX 9070 XT ile sorunsuz çalışır; sadece PCIe takılması yaşarsan Disabled dene." },
 
     /* ============================================================
-       9) SETTINGS › System Status (bilgi ekranı)
+       8) SETTINGS › System Status (Bilgi Ekranı)
        ============================================================ */
-    { name: "System Date / Time", menu: ["Settings", "System Status"], current: "06.06.2026 ✓", rec: "Güncel tut", priority: "info",
-      desc: "Sistem tarih/saati.",
-      detail: "Tarih doğruysa CMOS pili sağlam demektir. Dosya kayıtları ve internet sertifikaları (HTTPS) için güncel olması gerekir." },
-    { name: "SATA_P1–P4", menu: ["Settings", "System Status"], current: "Seagate 2TB · WD 2TB · Samsung 860 · Samsung 840", rec: "—", priority: "info",
-      desc: "SATA disklerin algılanma durumu (sadece bilgi)." },
-    { name: "M2_1 / M2_2", menu: ["Settings", "System Status"], current: "Samsung 990 Pro · KIOXIA Exceria", rec: "—", priority: "info",
-      desc: "NVMe SSD'ler. 990 Pro = Windows diski (sadece bilgi)." },
-    { name: "BIOS Version / Build", menu: ["Settings", "System Status"], current: "E7E16AMS · 21.05.2026", rec: "—", priority: "info",
-      desc: "BIOS sürümü (sadece bilgi). Güncel sürüm." },
+    { name: "System Date / Time", menu: ["Settings", "System Status"], current: "Güncel tarih", rec: "Doğrula", priority: "info",
+      desc: "CMOS sıfırlanması sonrası saat kaydıysa düzelt (HTTPS ve Windows saat senkronu için)." },
+    { name: "M2_1 / M2_2 & SATA_P1–P4", menu: ["Settings", "System Status"], current: "990 Pro + Exceria + 4× SATA", rec: "6 diskin göründüğünü doğrula", priority: "info",
+      desc: "Bağlı tüm NVMe ve SATA disklerin listesi." },
+    { name: "BIOS Version / Build Date", menu: ["Settings", "System Status"], current: "E7E16AMS.xxx", rec: "Yeni sürüm numarasını kontrol et", priority: "info",
+      desc: "M-Flash sonrası yeni BIOS sürümünün başarıyla yazıldığını buradan görürsün." },
 
     /* ============================================================
-       10) SETTINGS › Advanced
+       9) SETTINGS › Advanced (Sistem, iGPU, PCIe, Uyarılar)
        ============================================================ */
     { name: "BIOS CSM/UEFI Mode", menu: ["Settings", "Advanced"], current: "UEFI", rec: "UEFI", priority: "keep",
-      desc: "Secure Boot için şart. UEFI kalmalı." },
-    { name: "MSI Driver Utility Installer", menu: ["Settings", "Advanced"], current: "Enabled", rec: "Tercih (Disabled önerilir)", priority: "optional",
-      desc: "Windows'a otomatik MSI Center kuran özellik.",
-      detail: "MSI Center'ın otomatik kurulmasını istemiyorsan Disabled yap. Temiz sistem için Disabled önerilir." },
-    { name: "MicroSoft Security Level 2", menu: ["Settings", "Advanced"], current: "Enabled", rec: "Enabled (Level 2)", priority: "keep",
-      desc: "Windows Secured-core donanımsal güvenlik altyapısı.",
-      detail: "Performans kaybı olmadan Windows 11'in en güncel çekirdek güvenlik standartlarını (Secured-core PC) aktif eder." },
-    { name: "Secure Erase+", menu: ["Settings", "Advanced"], current: "—", rec: "Kullanma (araç)", priority: "info",
-      desc: "SSD güvenli silme aracı. Normal kullanımda dokunma." },
+      desc: "Windows 11, Secure Boot ve RX 9070 XT Smart Access Memory için UEFI kalmalı." },
+    { name: "MSI Driver Utility Installer", menu: ["Settings", "Advanced"], current: "Enabled", rec: "Disabled", priority: "critical",
+      checklist: { key: "msi-driver-installer", phase: 1, step: 13, section: "3. Settings — Sistem, iGPU & Güvenlik", action: "change", searchKey: "MSI Driver Utility" },
+      desc: "Windows açılınca otomatik MSI Center / sürücü kurucu penceresi fırlamasını engeller!",
+      detail: "Her BIOS güncellemesinden sonra otomatik olarak 'Enabled' durumuna sıfırlanır! İlk açılışta Windows'a MSI bloatware enjekte etmeye çalışmaması için mutlaka 'Disabled' yap." },
+    { name: "MicroSoft Security Level 2", menu: ["Settings", "Advanced"], current: "Enabled", rec: "Enabled", priority: "keep",
+      desc: "Windows 11 Secured-core PC güvenlik profili." },
+    { name: "Secure Erase+", menu: ["Settings", "Advanced"], current: "—", rec: "Dokunma (SSD silme aracı)", priority: "info",
+      desc: "SSD sıfırlama aracıdır; normal kullanımda girme." },
+
+    // Advanced › Integrated Graphics Configuration (iGPU KAPALI!)
+    { name: "Integrated Graphics", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "UMA Auto", rec: "Disabled", priority: "critical",
+      checklist: { key: "igpu", phase: 1, step: 14, section: "3. Settings — Sistem, iGPU & Güvenlik", action: "change", searchKey: "Integrated Graphics" },
+      desc: "9600X içindeki dahili Radeon GPU'yu kapatır — sadece harici RX 9070 XT aktif kalır.",
+      detail: "Hem işlemcideki iGPU hem de ekran kartın (RX 9070 XT) AMD Adrenalin sürücüsü kullandığı için iGPU'yu kapatmak harika bir tercihtir: (1) Sistem RAM'inden ayrılan ~512 MB+ donanım belleğini 32 GB havuzuna geri kazandırır, (2) İşlemci SoC/paket boşta güç tüketimini ve sıcaklığını düşürür, (3) Oyunların, Android Emülatörün veya Adrenalin arayüzünün GPU 0 / GPU 1 karıştırmasını %100 önler. (Unutma: Monitör kablon anakarta değil RX 9070 XT'ye takılı olmalı!)" },
+    { name: "Initiate Graphic Adapter", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "PEG", rec: "PEG", priority: "keep",
+      desc: "Birincil görüntü çıkışı = PEG (PCIe yuvasındaki RX 9070 XT)." },
+    { name: "UMA Frame Buffer Size & HybridGraphics", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "Auto / Disabled", rec: "iGPU kapanınca devre dışı", priority: "keep",
+      desc: "Integrated Graphics = Disabled seçildiğinde otomatik pasif olur." },
 
     // Advanced › PCIe Subsystem Settings
-    { name: "Re-Size BAR Support", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "İşlemcinin GPU belleğinin tamamına erişmesi (Smart Access Memory).",
-      detail: "RDR2, Assassin's Creed gibi oyunlarda doğrudan FPS artırır. Zaten açık." },
-    { name: "Above 4G memory / Crypto Currency mining", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "64-bit bellek adreslemesini genişletir. Re-Size BAR için zorunlu." },
-    { name: "M2_1/2/3/4 Gen Mode", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "M.2 yuvalarının PCIe nesil hızı. 990 Pro = Gen4.",
-      detail: "Auto bırakmak gelecekteki disk yükseltmelerinde hız limitine takılmamanı sağlar." },
-    { name: "PCI_E1 Gen Switch / Chipset Gen Switch", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Ekran kartı yuvasının PCIe nesil hızı.",
-      detail: "Anakart en uyumlu ve yüksek hızı kendi seçer, siyah ekran riskini önler." },
-    { name: "PCI_E1 Lanes Configuration", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "x16 hat dağılımı." },
-    { name: "ASPM Control for CPU PCIe", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Auto", rec: "Disabled", priority: "critical",
-      desc: "PCIe hatları için güç tasarrufu yönetimi.",
-      detail: "Disabled önerilir: hatlar her zaman tam güçte/aktif kalır. Tasarruf yok ama maksimum tutarlılık — oyunlardaki anlık takılmaları (stutter) önler. (Birden çok sayfada Disabled olarak işaretlenmiş kritik ayardır.)" },
+    { name: "Re-Size BAR Support (& Above 4G Memory)", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Enabled (Varsayılan)", rec: "Enabled", priority: "keep",
+      checklist: { key: "resize-bar", phase: 1, step: 15, section: "3. Settings — Sistem, iGPU & Güvenlik", action: "verify", searchKey: "Re-Size BAR" },
+      desc: "Ryzen 5 9600X + RX 9070 XT için AMD Smart Access Memory (SAM) desteğini açar.",
+      detail: "Güncel MSI BIOS'larda hem 'Re-Size BAR Support' hem de 'Above 4G memory' fabrika varsayılanı olarak Enabled gelir. RX 9070 XT'nin 16 GB VRAM'ine işlemcinin tek seferde tam erişmesi ve oyunlarda ciddi FPS artışı için açık olduğunu doğrula." },
+    { name: "PCI_E1 & M2_1–4 Gen Mode / Lanes", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Auto", rec: "Auto", priority: "keep",
+      desc: "X670E PCIe 5.0 ekran kartı yuvasını (RX 9070 XT Gen5 x16) ve Gen4 NVMe SSD'yi otomatik tam hızda çalıştırır." },
+    { name: "ASPM Control for CPU PCIe", menu: ["Settings", "Advanced", "PCIe Subsystem Settings"], current: "Auto", rec: "Auto (Sadece takılma varsa Disabled)", priority: "optional",
+      checklist: { key: "aspm", phase: 2, step: 25, section: "Faz 2 — İsteğe Bağlı İnce Ayarlar", action: "tune", searchKey: "ASPM Control" },
+      desc: "PCIe hattı boşta güç tasarrufu; normalde Auto bırakılmalı.",
+      detail: "Dikkat: Bunu 'Disabled' yapmak RX 9070 XT ve Samsung 990 Pro'nun masaüstünde boştayken düşük güç moduna (L1) geçmesini engelleyip boşta güç tüketimini/sıcaklığı artırabilir. Yalnızca oyunlarda açıklanamayan mikro-takılma (DPC/PCIe stutter) yaşarsan sorun giderme amacıyla Disabled yap." },
 
     // Advanced › ACPI Settings
-    { name: "Power LED", menu: ["Settings", "Advanced", "ACPI Settings"], current: "Blinking", rec: "Tercih", priority: "optional",
-      desc: "Uykuda güç LED'i davranışı (yanıp sönme / sürekli)." },
-    { name: "CPU Over Temperature Alert", menu: ["Settings", "Advanced", "ACPI Settings"], current: "Auto", rec: "Enabled / Auto", priority: "optional",
-      desc: "Aşırı ısı uyarısı.",
-      detail: "İlk kurulum listesinde Enabled olarak işaretlenmiş — aşırı ısınmada seni uyarır. Ekstra güvenlik için Enabled." },
-    { name: "CPU Fan Fail Warning Control", menu: ["Settings", "Advanced", "ACPI Settings"], current: "Disabled", rec: "Enabled", priority: "optional",
-      desc: "CPU fanı dönmezse uyarır.",
-      detail: "Hava soğutmada Enabled öneririm — fan arızasını erken fark etmen işlemciyi korur." },
+    { name: "CPU Fan Fail Warning Control", menu: ["Settings", "Advanced", "ACPI Settings"], current: "Disabled", rec: "Enabled", priority: "critical",
+      checklist: { key: "fan-fail-warning", phase: 1, step: 16, section: "3. Settings — Sistem, iGPU & Güvenlik", action: "change", searchKey: "CPU Fan Fail" },
+      desc: "Hava soğutucu fanı durursa veya kablosu çıkarsa açılışta sesli/görsel uyarı verir.",
+      detail: "Hava soğutmada bedava hayat sigortasıdır; BIOS sıfırlanınca Disabled gelir, Enabled yap." },
+    { name: "CPU Over Temperature Alert & Power LED", menu: ["Settings", "Advanced", "ACPI Settings"], current: "Auto / Blinking", rec: "Auto / Tercih", priority: "optional",
+      desc: "Aşırı sıcaklık uyarısı ve uyku LED efekti." },
 
-    // Advanced › Integrated Peripherals
-    { name: "Graphics Card Detection", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Auto", rec: "Ignore / Auto", priority: "optional",
-      desc: "Ekran kartı algılama davranışı.",
-      detail: "İlk kurulum listesinde 'Ignore' olarak işaretlenmiş. Auto da sorunsuz çalışır." },
-    { name: "Onboard LAN Controller", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "Kablolu Ethernet portu." },
+    // Advanced › Integrated Peripherals / USB / Power / Wake Up
+    { name: "Onboard LAN & Wi-Fi/BT & HD Audio", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Enabled / Auto", rec: "Enabled / Auto", priority: "keep",
+      desc: "Ethernet, Wi-Fi/Bluetooth ve ses yongaları açık." },
     { name: "Network Stack", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Ağ üzerinden önyükleme (PXE Boot).",
-      detail: "Sadece ağ-boot için gerekli. Kapalı olması sistemi gereksiz ağ taramasından kurtarıp açılışı hızlandırır." },
-    { name: "Onboard Wi-Fi/BT Module Control", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "Wi-Fi + Bluetooth modülü." },
-    { name: "SATA Mode", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "AHCI", rec: "AHCI", priority: "keep",
-      desc: "Disk modu. RAID kurmuyorsan AHCI doğru." },
-    { name: "SATA_P1–P4 Hot Plug", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Çalışırken disk takma/çıkarma; gerek yok." },
-    { name: "HD Audio Controller", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "Anakart ses." },
-
-    // Advanced › Integrated Graphics Configuration
-    { name: "Initiate Graphic Adapter", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "PEG", rec: "PEG", priority: "keep",
-      desc: "Birincil ekran çıkışı önceliği.",
-      detail: "PEG = harici RTX ekran kartı önceliği. Öncelik her zaman dış ekran kartında olmalı." },
-    { name: "Integrated Graphics", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "UMA Auto", rec: "UMA Auto (istersen Disabled)", priority: "optional",
-      desc: "İşlemci içindeki dahili ekran kartını (iGPU) yönetir.",
-      detail: "Ekran kartın varken iGPU zaten pasif — UMA Auto sorunsuz. Alternatif (Gemini): Disabled yaparsan iGPU'ya ayrılan RAM'i sisteme geri kazanırsın. iGPU'yu acil durum yedeği olarak tutmak istersen UMA Auto bırak." },
-    { name: "UMA Frame Buffer Size", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "iGPU'ya ayrılan RAM miktarı." },
-    { name: "HybridGraphics", menu: ["Settings", "Advanced", "Integrated Graphics Configuration"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "iGPU + dGPU birlikte çalışma; gerek yok." },
-
-    // Advanced › USB Configuration
-    { name: "XHCI Hand-off", menu: ["Settings", "Advanced", "USB Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "USB uyumluluğu (Windows için gerekli)." },
-    { name: "Legacy USB Support", menu: ["Settings", "Advanced", "USB Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "BIOS içinde USB klavye/fare çalışması." },
-
-    // Advanced › Power Management Setup
-    { name: "ErP Ready", menu: ["Settings", "Advanced", "Power Management Setup"], current: "Disabled", rec: "Disabled", priority: "optional",
-      desc: "USB şarj / Wake-on-LAN çalışsın istiyorsan Disabled." },
-    { name: "Restore after AC Power Loss", menu: ["Settings", "Advanced", "Power Management Setup"], current: "Power off", rec: "Tercih", priority: "optional",
-      desc: "Elektrik gelince davranış.",
-      detail: "Elektrik gelince bilgisayarın otomatik açılmasını istiyorsan 'Power on' yap. Aksi halde 'Power off'." },
-    { name: "System Power Fault Protection", menu: ["Settings", "Advanced", "Power Management Setup"], current: "Disabled", rec: "Disabled", priority: "optional",
-      desc: "Anormal voltaj girişlerine karşı koruma.",
-      detail: "Alternatif (Gemini): Donanımı elektrik dalgalanmalarından korumak için Enabled yapılabilir. Kaliteli bir güç kaynağı + priz koruman varsa Disabled da sorun değil." },
-
-    // Advanced › Wake Up Event Setup
-    { name: "Wake Up Event By", menu: ["Settings", "Advanced", "Wake Up Event Setup"], current: "BIOS", rec: "BIOS", priority: "keep",
-      desc: "Uyandırma olaylarının kontrol yeri." },
-    { name: "Resume By RTC Alarm", menu: ["Settings", "Advanced", "Wake Up Event Setup"], current: "Disabled", rec: "Tercih", priority: "optional",
-      desc: "Belirli bir saatte otomatik açılma (zamanlayıcı)." },
-    { name: "Resume By PCI-E Device", menu: ["Settings", "Advanced", "Wake Up Event Setup"], current: "Disabled", rec: "Tercih", priority: "optional",
-      desc: "Ağ kartıyla uyanma (Wake-on-LAN)." },
-    { name: "Resume By USB Device", menu: ["Settings", "Advanced", "Wake Up Event Setup"], current: "Disabled", rec: "Enabled (istersen)", priority: "optional",
-      desc: "Klavye/fareyle uyandırma.",
-      detail: "Bilgisayarı klavye/fare hareketiyle uykudan uyandırmak istersen Enabled yap." },
+      desc: "Ağdan boot (PXE); hızlı PC açılışı için mutlaka Disabled kalmalı (varsayılan Disabled)." },
+    { name: "SATA Mode & Hot Plug", menu: ["Settings", "Advanced", "Integrated Peripherals"], current: "AHCI / Disabled", rec: "AHCI / Disabled", priority: "keep",
+      desc: "4 adet SATA diskin için doğru standart mod." },
+    { name: "XHCI Hand-off & Legacy USB Support", menu: ["Settings", "Advanced", "USB Configuration"], current: "Enabled", rec: "Enabled", priority: "keep",
+      desc: "USB port uyumluluğu ve BIOS'ta klavye/fare desteği." },
+    { name: "ErP Ready / AC Power Loss / Power Fault Protection", menu: ["Settings", "Advanced", "Power Management Setup"], current: "Disabled / Power off", rec: "Tercih", priority: "optional",
+      desc: "Kapalıyken USB gücü ve elektrik kesintisi sonrası davranış tercihleri." },
+    { name: "Resume By USB / PCI-E / RTC Alarm", menu: ["Settings", "Advanced", "Wake Up Event Setup"], current: "Disabled", rec: "Klavye ile uyandırma istersen USB: Enabled", priority: "optional",
+      desc: "Uykudan klavye/fare tıklamasıyla uyandırmak istiyorsan 'Resume By USB Device = Enabled' yapabilirsin." },
 
     /* ============================================================
-       11) SETTINGS › Boot
+       10) SETTINGS › Security (Secure Boot & fTPM)
        ============================================================ */
-    { name: "Full Screen Logo Display", menu: ["Settings", "Boot"], current: "Enabled", rec: "Tercih", priority: "optional",
-      desc: "Açılış logosu.",
-      detail: "Disabled yaparsan açılışta POST detayları (donanım bilgileri) görünür. Estetik istiyorsan Enabled." },
-    { name: "Bootup NumLock State", menu: ["Settings", "Boot"], current: "On", rec: "Tercih", priority: "optional",
-      desc: "Açılışta NumLock durumu." },
-    { name: "Info Block effect", menu: ["Settings", "Boot"], current: "Unlock", rec: "Unlock", priority: "keep", desc: "—" },
-    { name: "POST Beep", menu: ["Settings", "Boot"], current: "Disabled", rec: "Tercih", priority: "optional",
-      desc: "Açılış bip sesi." },
+    { name: "Secure Boot Support & Mode", menu: ["Settings", "Security", "Secure Boot"], current: "Disabled veya Enabled", rec: "Enabled (Mode: Standard)", priority: "critical",
+      checklist: { key: "secure-boot", phase: 1, step: 17, section: "3. Settings — Sistem, iGPU & Güvenlik", action: "change", searchKey: "Secure Boot" },
+      desc: "Windows 11 ve modern anti-cheat oyunlar (Valorant, FACEIT, EA AntiCheat vb.) için zorunlu.",
+      detail: "BIOS güncellemesi sonrası bazen 'Disabled' dönebilir; mutlaka kontrol et ve 'Enabled' + 'Standard' yap. Eğer açarken 'Platform in Setup Mode' uyarısı verirse: Secure Boot Mode'u geçici olarak [Custom] yap → Key Management → [Enroll All Factory Default Keys] onayla → tekrar [Standard] ve [Enabled] seç." },
+    { name: "Security Device Support (AMD fTPM)", menu: ["Settings", "Security", "Trusted Computing"], current: "Enabled", rec: "Enabled", priority: "keep",
+      desc: "Windows 11 için fTPM 2.0 (varsayılan açık gelir; Pending Operation = None kalmalı, dokunma)." },
+    { name: "SHA256 PCR Bank / Disable Block Sid", menu: ["Settings", "Security", "Trusted Computing"], current: "Enabled / Disabled", rec: "Varsayılan bırak", priority: "keep",
+      desc: "Standart TPM kriptografi ayarları." },
+    { name: "Admin / User Password / Chassis Intrusion / U-Key", menu: ["Settings", "Security"], current: "Not installed / Disabled", rec: "Varsayılan bırak", priority: "optional",
+      desc: "BIOS şifresi ve kasa açılma sensörü (gerekmez)." },
+
+    /* ============================================================
+       11) SETTINGS › Boot (En Hızlı ve Sorunsuz Önyükleme)
+       ============================================================ */
+    { name: "Boot Option #1", menu: ["Settings", "Boot"], current: "UEFI Hard Disk", rec: "Windows Boot Manager (Samsung 990 Pro)", priority: "keep",
+      checklist: { key: "boot-order", phase: 1, step: 18, section: "3. Settings — Sistem, iGPU & Güvenlik", action: "verify", searchKey: "Boot Option #1" },
+      desc: "6 adet disk bağlı olduğu için ilk sırada Samsung 990 Pro (Windows Boot Manager) olduğundan emin ol.",
+      detail: "Yanlış disk ilk sıraya geçerse açılışta birkaç saniye boşa disk arar. Eğer listede başka bir UEFI disk görünüyorsa 'UEFI Hard Disk Drive BBS Priorities' alt satırından 990 Pro'yu 1. sıraya al." },
+    { name: "Full Screen Logo Display", menu: ["Settings", "Boot"], current: "Enabled", rec: "Enabled (veya POST yazısı için Disabled)", priority: "optional",
+      desc: "Açılışta tam ekran MSI logosu (Windows yükleme halkasıyla bütünleşik görünür)." },
     { name: "Boot mode select", menu: ["Settings", "Boot"], current: "UEFI", rec: "UEFI", priority: "keep",
-      desc: "Saf UEFI. Modern Windows standardı." },
-    { name: "Boot Option #1", menu: ["Settings", "Boot"], current: "UEFI Hard Disk: W…", rec: "Windows Boot Manager (990 Pro)", priority: "keep",
-      desc: "İlk önyükleme diski.",
-      detail: "Windows Boot Manager'ın (Samsung 990 Pro) ilk sırada olduğunu doğrula." },
-    { name: "Boot Option #2–#7", menu: ["Settings", "Boot"], current: "CD/DVD, USB HDD, USB CD, USB Key, USB Floppy, Network", rec: "Bırak", priority: "keep",
-      desc: "Diğer önyükleme sırası. Dokunmaya gerek yok." },
-    { name: "UEFI Hard Disk / USB Key BBS Priorities", menu: ["Settings", "Boot"], current: "—", rec: "Alt liste", priority: "info",
-      desc: "Aynı tip cihazlar arası önyükleme sırası (alt liste)." },
+      desc: "Saf UEFI önyükleme." },
+    { name: "Bootup NumLock State & POST Beep", menu: ["Settings", "Boot"], current: "On / Disabled", rec: "On / Tercih", priority: "optional",
+      desc: "Açılışta klavye NumLock açık gelir." },
 
     /* ============================================================
-       12) SETTINGS › Security
+       12) HARDWARE MONITOR (Hava Soğutma Fan & Sessizlik Ayarları)
        ============================================================ */
-    { name: "Administrator Password", menu: ["Settings", "Security"], current: "Not installed", rec: "İstersen koy", priority: "optional",
-      desc: "BIOS yönetici şifresi." },
-    { name: "User Password", menu: ["Settings", "Security"], current: "Not installed", rec: "İstersen koy", priority: "optional",
-      desc: "BIOS kullanıcı şifresi." },
-    { name: "U-Key", menu: ["Settings", "Security"], current: "Disabled / Not installed", rec: "Disabled", priority: "keep",
-      desc: "USB anahtarla BIOS girişi; gerek yok." },
-    { name: "U-Key Execution Level", menu: ["Settings", "Security"], current: "Normal", rec: "Normal", priority: "keep", desc: "—" },
-    { name: "Chassis Intrusion Configuration", menu: ["Settings", "Security"], current: "—", rec: "Disabled", priority: "keep",
-      desc: "Kasa açılma sensörü. Kablo bağlı değilse gereksiz." },
-
-    // Security › Trusted Computing (TPM)
-    { name: "Security Device Support (fTPM)", menu: ["Settings", "Security", "Trusted Computing"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "AMD fTPM — Windows 11 için zorunlu. Zaten açık." },
-    { name: "Device Select", menu: ["Settings", "Security", "Trusted Computing"], current: "Auto", rec: "Auto", priority: "keep",
-      desc: "AMD fTPM seçili." },
-    { name: "SHA256 PCR Bank", menu: ["Settings", "Security", "Trusted Computing"], current: "Enabled", rec: "Enabled", priority: "keep",
-      desc: "Standart güvenlik şifreleme algoritması.",
-      detail: "Güncel Windows ve anti-cheat yazılımları için yeterli." },
-    { name: "SHA384 PCR Bank", menu: ["Settings", "Security", "Trusted Computing"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "Gelişmiş sunucu tipi şifreleme.",
-      detail: "Sisteme gereksiz şifreleme yükü bindirmemek için kapalı." },
-    { name: "Pending operation", menu: ["Settings", "Security", "Trusted Computing"], current: "None", rec: "None", priority: "keep",
-      desc: "TPM temizleme işlemi; dokunma." },
-    { name: "Platform / Storage / Endorsement Hierarchy", menu: ["Settings", "Security", "Trusted Computing"], current: "Enabled", rec: "Enabled", priority: "keep", desc: "—" },
-    { name: "Physical Presence Spec Version", menu: ["Settings", "Security", "Trusted Computing"], current: "1.3", rec: "1.3", priority: "keep", desc: "—" },
-    { name: "Disable Block Sid", menu: ["Settings", "Security", "Trusted Computing"], current: "Disabled", rec: "Disabled", priority: "keep",
-      desc: "TPM'in dışarıdan sıfırlanmasını engelleyen kalkan; açık (Disabled) bırakılır." },
-
-    // Security › Secure Boot
-    { name: "Secure Boot Support", menu: ["Settings", "Security", "Secure Boot"], current: "(fotoğraf yok)", rec: "Enabled", priority: "critical",
-      desc: "Sadece güvenilir yazılımların çalışmasına izin verir.",
-      detail: "Windows 11 + anti-cheat oyunlar (Vanguard, FACEIT vb.) için ŞART. Enabled yapılmalı." },
-    { name: "Secure Boot Mode", menu: ["Settings", "Security", "Secure Boot"], current: "(fotoğraf yok)", rec: "Standard", priority: "critical",
-      desc: "Fabrika anahtarlarını otomatik kullanır.",
-      detail: "Standard mod, fabrika Secure Boot anahtarlarını otomatik yükler — en kolay ve güvenli yol." },
-    { name: "Key Management", menu: ["Settings", "Security", "Secure Boot"], current: "—", rec: "Gerekirse Restore Factory Keys", priority: "optional",
-      desc: "Secure Boot anahtar yönetimi.",
-      detail: "Menüde 'Setup Mode' görürsen 'Restore Factory Keys' ile fabrika anahtarlarını geri yükle." },
-
-    /* ============================================================
-       13) HARDWARE MONITOR (Fan Kontrolü — hava soğutucu)
-       ============================================================ */
-    { name: "Smart Fan Mode", menu: ["Hardware Monitor"], current: "Açık", rec: "Açık (Enabled)", priority: "keep",
-      desc: "Fanların sıcaklığa göre otomatik eğriyle dönmesi." },
-    { name: "Fan kontrol tipi", menu: ["Hardware Monitor"], current: "Auto", rec: "PWM (4 pinli fan ise)", priority: "optional",
-      desc: "Fan hızı kontrol yöntemi.",
-      detail: "4 pinli fan kullanıyorsan PWM daha sessiz ve hassas kontrol sağlar. 3 pinli fanlarda DC kalsın." },
+    { name: "CPU1 & Kasa Fanları: PWM + Smart Fan Mode", menu: ["Hardware Monitor"], current: "Auto / Varsayılan", rec: "PWM · Smart Fan Mode: Açık", priority: "critical",
+      checklist: { key: "fan-pwm", phase: 1, step: 19, section: "4. Hardware Monitor — Fan & Sessizlik", action: "change", searchKey: "Hardware Monitor" },
+      desc: "BIOS güncellemesi tüm fan ayarlarını sıfırlar! 4-pin fanları PWM ve Smart Fan moduna al.",
+      detail: "Üst menüden Hardware Monitor'ü aç: CPU1 (ve 4-pinli SYS_FAN kasa fanları) için kontrol tipini 'Auto/DC' yerine 'PWM' seç ve 'Smart Fan Mode' kutucuğunu işaretle. Sıcaklık kaynağı (Temperature Source) = CPU Core kalsın." },
+    { name: "CPU Fan1 (& SYS Fan) Step Up / Step Down Time", menu: ["Hardware Monitor"], current: "0.1s", rec: "0.5s (veya 0.4s – 0.7s)", priority: "critical",
+      checklist: { key: "fan-step-time", phase: 1, step: 20, section: "4. Hardware Monitor — Fan & Sessizlik", action: "change", searchKey: "Hardware Monitor" },
+      desc: "Zen 5'teki anlık sıcaklık sıçramalarında fanın sürekli bağırıp susmasını ('uçak sesi' dalgalanmasını) keser!",
+      detail: "BIOS sıfırlanınca 0.1 saniyeye döner; bu yüzden tarayıcıda sekme açarken bile fan aniden hızlanıp yavaşlar. Hem Step Up hem Step Down süresini 0.5s (veya 0.7s) yaparsan fanlar yumuşak ve sessiz geçiş yapar." },
+    { name: "CPU Fan Eğri Noktaları (Hava Soğutma)", menu: ["Hardware Monitor"], current: "Fabrika agresif eğrisi", rec: "35°/30% · 50°/40% · 65°/55% · 75°/75% · 85°/100%", priority: "critical",
+      checklist: { key: "fan-curve", phase: 1, step: 21, section: "4. Hardware Monitor — Fan & Sessizlik", action: "change", searchKey: "Hardware Monitor" },
+      desc: "Masaüstünde fısıltı sessizliği, oyun/derleme yükünde güçlü soğutma sağlayan 85°C uyumlu eğri.",
+      detail: "PBO termal tavanımızı 85°C yaptığımız için son noktayı 85°C = %100 olarak ayarlamak tam uyumludur. Kasa fanlarını (SYS_FAN) da benzer şekilde boşta %25–35, yükte %60–75 civarı sessiz bir eğriye çekebilirsin. Bitince Hardware Monitor'ü kapatıp F10 (Save & Exit) ile kaydet!" },
     { name: "Temperature Source", menu: ["Hardware Monitor"], current: "CPU Core", rec: "CPU Core", priority: "keep",
-      desc: "Fan eğrisinin baz aldığı sensör." },
-    { name: "CPU Fan eğri noktaları", menu: ["Hardware Monitor"], current: "0°/20% · 45°/35% · 65°/70% · 80°/100%", rec: "35°/30 · 50°/40 · 65°/55 · 75°/75 · 85°/100", priority: "optional",
-      desc: "Sıcaklık-hız fan eğrisi.",
-      detail: "Önerilen eğri sessiz ama güvenli: düşük sıcaklıkta yavaş, 75°C üstünde hızlanır, 85°C'de tam devir." },
-    { name: "CPU Fan1 step up/down time", menu: ["Hardware Monitor"], current: "0.1s", rec: "0.4–0.6s", priority: "optional",
-      desc: "Fanın devir değiştirme tepki süresi.",
-      detail: "Zen 5 için kritik: 0.4–0.6s yaparak fanın sürekli hızlanıp yavaşlaması sonucu oluşan 'uçak sesi' dalgalanmasını önler." },
-    { name: "PUMP / System 1–6 Fan", menu: ["Hardware Monitor"], current: "Auto", rec: "Sessiz eğri", priority: "optional",
-      desc: "Kasa fanları / pompa kontrolü.",
-      detail: "Hava soğutmada pompa yok. Kasa fanlarını sessiz bir eğriye ayarla." }
+      desc: "CPU fanının baz aldığı sıcaklık sensörü." }
   ]
 };
 

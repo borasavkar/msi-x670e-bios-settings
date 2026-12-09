@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0f1420">
-  <meta name="description" content="MSI X670E Gaming Plus WiFi + Ryzen 5 9600X için aranabilir BIOS ayar rehberi. Her ayarın menü yolu, önerilen değeri ve detaylı açıklaması.">
-  <title>MSI X670E BIOS Ayar Rehberi</title>
+  <meta name="description" content="MSI X670E Gaming Plus WiFi + Ryzen 5 9600X + RX 9070 XT için BIOS güncelleme sonrası hızlı kurulum checklist'i ve aranabilir tüm ayar referansı.">
+  <title>MSI X670E BIOS Güncelleme Checklist &amp; Rehberi</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -17,11 +17,22 @@
         <span class="brand-logo">⚙️</span>
         <div class="brand-text">
           <h1>X670E BIOS Rehberi</h1>
-          <p>Ryzen 5 9600X · Gaming Plus WiFi</p>
+          <p>9600X · RX 9070 XT · 32GB DDR5-6000</p>
         </div>
       </div>
+
+      <!-- Görünüm seçici (Masaüstünde üst ortada/sağda) -->
+      <div class="mode-tabs" id="modeTabs" role="tablist" aria-label="Görünüm modu">
+        <button class="mode-tab is-active" data-mode="checklist" role="tab" aria-selected="true">
+          ⚡ Güncelleme Checklist <span class="tab-pill" id="tabProgressPill">0/21</span>
+        </button>
+        <button class="mode-tab" data-mode="reference" role="tab" aria-selected="false">
+          📚 Tüm BIOS Referansı
+        </button>
+      </div>
+
       <div class="topbar-actions">
-        <button id="menuToggle" class="icon-btn" aria-label="Menüyü aç/kapat" title="Menü">☰</button>
+        <button id="menuToggle" class="icon-btn" aria-label="Menüyü aç/kapat" title="BIOS Menü Ağacı" hidden>☰</button>
         <button id="themeToggle" class="icon-btn" aria-label="Tema değiştir" title="Tema">🌙</button>
       </div>
     </div>
@@ -30,12 +41,20 @@
     <div class="search-wrap">
       <span class="search-icon">🔎</span>
       <input id="search" type="search" inputmode="search" autocomplete="off"
-             placeholder="Ayar, menü veya kelime ara… (örn. EXPO, Curve, Secure Boot)">
+             placeholder="Ayar, menü veya Ctrl+F terimi ara… (örn. EXPO, Power Down, iGPU, Curve)">
       <button id="searchClear" class="search-clear" aria-label="Aramayı temizle" hidden>✕</button>
     </div>
 
-    <!-- Öncelik filtreleri -->
-    <div class="filters" id="priorityFilters">
+    <!-- Checklist görünümü filtreleri -->
+    <div class="filters" id="checklistFilters">
+      <button class="chip chip-all is-active" data-cfilter="all">Faz 1: Tümü</button>
+      <button class="chip chip-critical" data-cfilter="remaining"><span class="dot"></span>Sadece Kalanlar</button>
+      <button class="chip chip-change" data-cfilter="change">🔴 Sadece Değiştirilecekler</button>
+      <button class="chip chip-optional" data-cfilter="phase2"><span class="dot"></span>+ Faz 2 İnce Ayar</button>
+    </div>
+
+    <!-- Referans görünümü öncelik filtreleri -->
+    <div class="filters" id="priorityFilters" hidden>
       <button class="chip chip-all is-active" data-priority="all">Tümü</button>
       <button class="chip chip-critical" data-priority="critical"><span class="dot"></span>Değiştir</button>
       <button class="chip chip-optional" data-priority="optional"><span class="dot"></span>Tercih/Test</button>
@@ -44,9 +63,9 @@
     </div>
   </header>
 
-  <div class="layout">
-    <!-- Menü ağacı (yan panel / mobil çekmece) -->
-    <aside class="sidebar" id="sidebar" aria-label="Menü ağacı">
+  <div class="layout" id="appLayout" data-mode="checklist">
+    <!-- Menü ağacı (Sadece Referans modunda görünür / mobilde çekmece) -->
+    <aside class="sidebar" id="sidebar" aria-label="Menü ağacı" hidden>
       <div class="sidebar-header">
         <span>BIOS Menü Ağacı</span>
         <button id="sidebarClose" class="icon-btn sidebar-close" aria-label="Kapat">✕</button>
@@ -55,38 +74,144 @@
     </aside>
     <div class="scrim" id="scrim" hidden></div>
 
-    <!-- İçerik -->
+    <!-- Ana İçerik -->
     <main class="content">
-      <!-- Sistem özeti -->
-      <section class="sys-card" id="sysCard"></section>
+      <!-- Sistem özeti (katlanabilir kompakt kart) -->
+      <details class="sys-card" id="sysCardWrap">
+        <summary class="sys-summary">
+          <span class="sys-summary-left">
+            🧩 <strong>Sistem Özeti</strong>
+            <span class="pill">9600X · RX 9070 XT · 32GB CL30 · iGPU Kapalı</span>
+          </span>
+          <span class="sys-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div id="sysCard" class="sys-body"></div>
+      </details>
 
-      <!-- Özet istatistik -->
-      <div class="stats" id="stats"></div>
+      <!-- =========================================================
+           MOD 1: GÜNCELLEME SONRASI CHECKLIST GÖRÜNÜMÜ
+           ========================================================= -->
+      <section id="checklistView">
+        <!-- İlerleme ve Kişisel BIOS Kaydı Kartı -->
+        <div class="progress-panel">
+          <div class="progress-top">
+            <div>
+              <h2 class="progress-title">⚡ BIOS Güncelleme Sonrası Kurulum Sırası</h2>
+              <p class="progress-sub" id="progressText">0 / 21 adım tamamlandı</p>
+            </div>
+            <div class="progress-actions">
+              <button class="btn-ghost" id="notesToggle" type="button" title="Kurulu BIOS sürümü ve kişisel not">📝 Sürüm Notum</button>
+              <button class="btn-reset" id="resetChecks" type="button">🔄 Yeni Güncelleme (Sıfırla)</button>
+            </div>
+          </div>
 
-      <!-- Sonuç sayacı -->
-      <div class="result-bar">
-        <span id="resultCount"></span>
-        <button id="resetAll" class="link-btn" hidden>Filtreleri temizle</button>
-      </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarWrap">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
 
-      <!-- Ayar listesi -->
-      <div id="results" class="results"></div>
+          <!-- Hızlı BIOS Kısayol Şeridi -->
+          <div class="quick-tips">
+            <span><kbd>F7</kbd> Advanced Mode'a geç</span>
+            <span><kbd>Ctrl</kbd>+<kbd>F</kbd> BIOS içinde ayar ara</span>
+            <span><kbd>F10</kbd> Kaydet &amp; Çık (İlk açılış ~45 sn, sonrası ~10 sn)</span>
+          </div>
 
-      <!-- Boş durum -->
-      <div id="empty" class="empty" hidden>
-        <div class="empty-emoji">🤔</div>
-        <p>Aramanla eşleşen ayar bulunamadı.</p>
-        <button class="btn" id="emptyReset">Filtreleri sıfırla</button>
-      </div>
+          <!-- Kişisel BIOS Sürüm & Stabil Değer Not Defteri (localStorage) -->
+          <div class="notes-drawer" id="notesDrawer" hidden>
+            <div class="notes-grid">
+              <label class="note-field">
+                <span>Son Kurulan BIOS Sürümü</span>
+                <input type="text" id="noteBiosVer" placeholder="Örn: 7E16v1B / E7E16AMS.1B0">
+              </label>
+              <label class="note-field">
+                <span>Güncelleme Tarihi</span>
+                <input type="date" id="noteBiosDate">
+              </label>
+              <label class="note-field">
+                <span>Stabil Curve Optimizer</span>
+                <input type="text" id="noteCoVal" placeholder="Örn: All Cores -15 (veya -20)">
+              </label>
+              <label class="note-field note-wide">
+                <span>Kişisel Notlar (tarayıcıda otomatik kaydedilir)</span>
+                <input type="text" id="noteCustom" placeholder="Örn: MCR+PowerDown açık ~10sn boot, 85°C tavan sorunsuz">
+              </label>
+            </div>
+            <div class="notes-saved" id="notesSavedMsg" aria-live="polite">✓ Tarayıcı hafızasına otomatik kaydediliyor</div>
+          </div>
+        </div>
+
+        <!-- Güncelleme Öncesi Önemli Notlar -->
+        <details class="guide-details" id="preGuideWrap">
+          <summary class="guide-summary">
+            <span>🛡️ <strong>Güncelleme Öncesi &amp; İlk Açılış Uyarıları</strong> (M-Flash öncesi göz at)</span>
+            <span class="sys-chevron">▾</span>
+          </summary>
+          <div class="guide-grid" id="preGuideBody"></div>
+        </details>
+
+        <!-- Adım Adım Checklist Listesi -->
+        <div id="checklistResults" class="results"></div>
+
+        <!-- Checklist Boş Durum -->
+        <div id="checklistEmpty" class="empty" hidden>
+          <div class="empty-emoji" id="checklistEmptyEmoji">🎉</div>
+          <p id="checklistEmptyText">Harika! Tüm adımlar tamamlandı.</p>
+          <div class="empty-actions">
+            <button class="btn" id="checklistShowAllBtn" type="button">Tüm Adımları Göster</button>
+            <button class="btn-ghost" id="searchInRefBtn" type="button" hidden>📚 Tüm BIOS Referansında Ara</button>
+          </div>
+        </div>
+
+        <!-- F10 Kaydetme & Güncelleme Sonrası Windows Doğrulama -->
+        <div class="f10-banner" id="f10Banner">
+          <div class="f10-icon">💾</div>
+          <div class="f10-body">
+            <strong>Son Adım: <kbd>F10</kbd> (Save Configuration and Exit) ile Kaydet</strong>
+            <p>Kaydedip çıktıktan sonraki <strong>ilk açılış 40–60 sn</strong> sürebilir (32 GB DDR5 eğitiliyor, kapatma!). <strong>2. açılıştan itibaren</strong> MCR + Power Down sayesinde PC <strong>~10 saniyede</strong> açılacak.</p>
+          </div>
+        </div>
+
+        <details class="guide-details" id="postGuideWrap" open>
+          <summary class="guide-summary">
+            <span>✅ <strong>Windows Açılınca 30 Saniyelik Doğrulama Listesi</strong></span>
+            <span class="sys-chevron">▾</span>
+          </summary>
+          <div class="guide-grid" id="postGuideBody"></div>
+        </details>
+      </section>
+
+      <!-- =========================================================
+           MOD 2: TÜM BIOS REFERANSI GÖRÜNÜMÜ
+           ========================================================= -->
+      <section id="referenceView" hidden>
+        <!-- Özet istatistik -->
+        <div class="stats" id="stats"></div>
+
+        <!-- Sonuç sayacı -->
+        <div class="result-bar">
+          <span id="resultCount"></span>
+          <button id="resetAll" class="link-btn" hidden>Filtreleri temizle</button>
+        </div>
+
+        <!-- Ayar listesi -->
+        <div id="results" class="results"></div>
+
+        <!-- Boş durum -->
+        <div id="empty" class="empty" hidden>
+          <div class="empty-emoji">🤔</div>
+          <p>Aramanla eşleşen ayar bulunamadı.</p>
+          <button class="btn" id="emptyReset">Filtreleri sıfırla</button>
+        </div>
+      </section>
 
       <footer class="footer">
-        <p>Kaynak: kişisel BIOS ayar tablosu · <strong>MSI X670E Gaming Plus WiFi</strong> · BIOS E7E16AMS</p>
-        <p class="disclaimer">⚠️ Bu öneriler bu belirli sisteme (9600X, tek CCD, hava soğutma, EXPO 6000 CL30) göredir. Kendi donanımına uyarlarken dikkatli ol; overclock/undervolt ayarları teste tabidir.</p>
+        <p><strong>MSI X670E Gaming Plus WiFi</strong> · Ryzen 5 9600X · Radeon RX 9070 XT · 32 GB (2×16 GB) DDR5-6000 CL30</p>
+        <p class="disclaimer">⚠️ Bu ayarlar bu özel donanım kombinasyonuna (tek CCD 9600X, hava soğutma, RX 9070 XT tek GPU, hızlı açılış MCR+PowerDown ikilisi) göre optimize edilmiştir. Faz 2 ince ayarlarını tek tek ve kararlılık testi (OCCT / Cinebench / MemTest) yaparak dene.</p>
       </footer>
     </main>
   </div>
 
-  <!-- Detay modalı (mobilde tam ekran) -->
+  <!-- Detay modalı -->
   <div class="modal" id="modal" hidden>
     <div class="modal-backdrop" id="modalBackdrop"></div>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
