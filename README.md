@@ -8,7 +8,7 @@
 
 ## ✨ Özellikler
 
-- ⚡ **Güncelleme Sonrası Kurulum Checklist'i (Varsayılan Mod)** — BIOS'a girip `F7` (Advanced Mode) bastıktan sonra menülerde yukarıdan aşağıya tek geçişte (`OC` → `Settings` → `Hardware Monitor` → `F10`) değiştirmen/doğrulaman gereken **21 temel adım (Faz 1)** + **4 isteğe bağlı ince ayar (Faz 2)**.
+- ⚡ **Güncelleme Sonrası Kurulum Checklist'i (Varsayılan Mod)** — BIOS'a girip `F7` (Advanced Mode) bastıktan sonra menülerde yukarıdan aşağıya tek geçişte (`OC` → `Settings` → `Hardware Monitor` → `F10`) değiştirmen/doğrulaman gereken **23 temel adım (Faz 1)** + **3 isteğe bağlı ince ayar (Faz 2)**.
 - ☑️ **İlerleme Takibi & Sıfırlama** — Yaptığın her ayara dokunup tik at (`localStorage`'da saklanır); bir sonraki BIOS güncellemesinde tek tuşla sıfırla.
 - 🚀 **En Hızlı PC Açılışı (~10 sn POST)** — Mavi ekran riski olmadan hızlı DDR5 önyükleme için **`Memory Context Restore = Enabled` + `Power Down Enable = Enabled`** eşleşmesi.
 - 📝 **Kişisel BIOS Sürüm & Stabil Değer Not Defteri** — En son kurduğun BIOS sürümünü, tarihini ve işlemcinde doğruladığın Curve Optimizer değerini (ör. `-15` / `-20`) tarayıcı hafızasında sakla.

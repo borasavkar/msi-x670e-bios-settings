@@ -517,9 +517,9 @@ details[open] > summary .sys-chevron { transform: rotate(180deg); }
 .stat.s-all  { color: var(--accent);} .stat.s-all.is-active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .stat .stat-num, .stat .stat-label { color: inherit; }
 
-.result-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 0 2px; }
-#resultCount { font-size: 13px; color: var(--text-dim); font-weight: 600; }
-#resultCount b { color: var(--text); }
+.result-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 0 2px; }
+#resultCount, #checklistFilterStatus { font-size: 13px; color: var(--text-dim); font-weight: 600; }
+#resultCount b, #checklistFilterStatus b { color: var(--text); }
 .link-btn { background: none; border: none; color: var(--accent); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 4px 6px; }
 
 /* ========================= Ayar Kartları ========================= */

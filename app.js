@@ -90,6 +90,8 @@
     notesSavedMsg: $("notesSavedMsg"),
 
     // Checklist sonuçları
+    checklistFilterStatus: $("checklistFilterStatus"),
+    checklistFilterReset: $("checklistFilterReset"),
     checklistResults: $("checklistResults"),
     checklistEmpty: $("checklistEmpty"),
     checklistEmptyEmoji: $("checklistEmptyEmoji"),
@@ -274,15 +276,16 @@
       els.progressText.innerHTML = `<b>${done} / ${total}</b> Faz 1 adımı tamamlandı (%${pct}) · Kalan: <b>${total - done}</b>`;
     }
 
-    // Filtre çipi sayılarını güncelle
+    // Filtre çipi sayılarını güncelle (iç DOM düğümlerini bozmadan)
     const changeCount = PHASE1_ITEMS.filter((s) => s.checklist.action === "change").length;
     const remCount = total - done;
     els.checklistFilters.querySelectorAll(".chip").forEach((btn) => {
       const f = btn.dataset.cfilter;
-      if (f === "all") btn.textContent = `Faz 1: Tümü (${total})`;
-      else if (f === "remaining") btn.innerHTML = `<span class="dot"></span>Kalanlar (${remCount})`;
-      else if (f === "change") btn.textContent = `🔴 Değiştirilecek (${changeCount})`;
-      else if (f === "phase2") btn.innerHTML = `<span class="dot"></span>Faz 2 İnce Ayar (${PHASE2_ITEMS.length})`;
+      const lbl = btn.querySelector(".chip-label") || btn;
+      if (f === "all") lbl.textContent = `Faz 1: Tümü (${total})`;
+      else if (f === "remaining") lbl.textContent = `Kalanlar (${remCount})`;
+      else if (f === "change") lbl.textContent = `🔴 Değiştirilecek (${changeCount})`;
+      else if (f === "phase2") lbl.textContent = `Faz 2 İnce Ayar (${PHASE2_ITEMS.length})`;
       btn.classList.toggle("is-active", state.cfilter === f);
     });
   }
@@ -321,14 +324,12 @@
     return CHECKLIST_ITEMS.filter((s) => {
       const c = s.checklist;
       if (!matchesSearch(s)) return false;
-      // Arama yapılırken hem Faz 1 hem Faz 2 içinde ara
-      if (hasQuery) return true;
 
       if (state.cfilter === "phase2") return c.phase === 2;
-      if (c.phase !== 1) return false;
-      if (state.cfilter === "remaining") return !state.checked[c.key];
-      if (state.cfilter === "change") return c.action === "change";
-      return true;
+      if (state.cfilter === "remaining") return c.phase === 1 && !state.checked[c.key];
+      if (state.cfilter === "change") return c.phase === 1 && c.action === "change";
+      // "all" seçiliyken: arama varsa Faz 1 + Faz 2'de ara, arama yoksa sadece Faz 1 göster
+      return hasQuery ? true : c.phase === 1;
     });
   }
 
@@ -366,9 +367,36 @@
     </article>`;
   }
 
+  function updateChecklistBar(shownCount) {
+    if (!els.checklistFilterStatus) return;
+    const total = PHASE1_ITEMS.length;
+    const done = PHASE1_ITEMS.filter((s) => Boolean(state.checked[s.checklist.key])).length;
+    const verifyCount = total - PHASE1_ITEMS.filter((s) => s.checklist.action === "change").length;
+    const hasFilter = Boolean(state.q.trim() || state.cfilter !== "all");
+
+    let msg = "";
+    if (state.cfilter === "remaining") {
+      msg =
+        done === 0
+          ? `<b>${shownCount}</b> kalan adım gösteriliyor (henüz işaretlenmiş adım yok)`
+          : `<b>${shownCount}</b> tamamlanmamış adım gösteriliyor (<b>${done}</b> tamamlanan gizlendi)`;
+    } else if (state.cfilter === "change") {
+      msg = `<b>${shownCount}</b> değeri değiştirilecek ayar gösteriliyor (${verifyCount} kontrol adımı gizlendi)`;
+    } else if (state.cfilter === "phase2") {
+      msg = `🧪 <b>${shownCount}</b> Faz 2 isteğe bağlı ince ayar gösteriliyor`;
+    } else {
+      msg = `<b>${shownCount}</b> Faz 1 kurulum adımı (BIOS sırasıyla) gösteriliyor`;
+    }
+    if (state.q.trim()) msg += ` · Arama: <b>"${esc(state.q.trim())}"</b>`;
+
+    els.checklistFilterStatus.innerHTML = msg;
+    if (els.checklistFilterReset) els.checklistFilterReset.hidden = !hasFilter;
+  }
+
   function renderChecklist() {
     updateProgressUI();
     const list = filteredChecklist();
+    updateChecklistBar(list.length);
 
     if (!list.length) {
       els.checklistResults.innerHTML = "";
@@ -429,42 +457,13 @@
       html += `<div class="phase2-teaser">
         <div>
           <strong>🧪 Faz 2 — İsteğe Bağlı İnce Ayarlar (${PHASE2_ITEMS.length} ayar)</strong>
-          <p>High-Efficiency Mode, Boost Override (+100/+200 MHz), Latency Killer ve ASPM sorun giderme ayarları — Faz 1 ile sistem açılıp stabil çalıştıktan sonra bak.</p>
+          <p>High-Efficiency Mode (Tighter), Boost Override (+100/+200 MHz) ve ASPM sorun giderme ayarları — Faz 1 ile sistem açılıp stabil çalıştıktan sonra bak.</p>
         </div>
-        <button type="button" class="btn-ghost" id="jumpPhase2Btn">Faz 2'yi Göster →</button>
+        <button type="button" class="btn-ghost" data-jump-phase2="1">Faz 2'yi Göster →</button>
       </div>`;
     }
 
     els.checklistResults.innerHTML = html;
-
-    // Olayları bağla
-    els.checklistResults.querySelectorAll(".check-box-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        toggleCheck(btn.dataset.toggleKey);
-      });
-    });
-
-    els.checklistResults.querySelectorAll(".check-body").forEach((body) => {
-      const card = body.closest(".check-card");
-      const open = () => openModal(+card.dataset.id);
-      body.addEventListener("click", open);
-      body.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          open();
-        }
-      });
-    });
-
-    const jumpBtn = $("jumpPhase2Btn");
-    if (jumpBtn) {
-      jumpBtn.addEventListener("click", () => {
-        state.cfilter = "phase2";
-        renderChecklist();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-    }
   }
 
   function toggleCheck(key) {
@@ -822,9 +821,10 @@
     applyTheme(next);
   }
 
-  /* -------- Olaylar -------- */
-  els.modeTabs.querySelectorAll(".mode-tab").forEach((tab) => {
-    tab.addEventListener("click", () => setMode(tab.dataset.mode));
+  /* -------- Olaylar (Event Delegation ile %100 dayanıklı) -------- */
+  els.modeTabs.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-mode]");
+    if (tab) setMode(tab.dataset.mode);
   });
 
   let searchTimer;
@@ -844,16 +844,55 @@
     render();
   });
 
-  els.checklistFilters.querySelectorAll(".chip").forEach((c) => {
-    c.addEventListener("click", () => {
-      state.cfilter = c.dataset.cfilter;
-      renderChecklist();
-    });
+  els.checklistFilters.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-cfilter]");
+    if (!chip) return;
+    state.cfilter = chip.dataset.cfilter;
+    renderChecklist();
   });
 
-  els.priorityFilters.querySelectorAll(".chip").forEach((c) =>
-    c.addEventListener("click", () => setPriority(c.dataset.priority))
-  );
+  if (els.checklistFilterReset) {
+    els.checklistFilterReset.addEventListener("click", () => {
+      state.cfilter = "all";
+      state.q = "";
+      els.search.value = "";
+      els.searchClear.hidden = true;
+      renderChecklist();
+    });
+  }
+
+  els.checklistResults.addEventListener("click", (e) => {
+    const checkBtn = e.target.closest("[data-toggle-key]");
+    if (checkBtn) {
+      e.stopPropagation();
+      toggleCheck(checkBtn.dataset.toggleKey);
+      return;
+    }
+    const jumpBtn = e.target.closest("[data-jump-phase2]");
+    if (jumpBtn) {
+      state.cfilter = "phase2";
+      renderChecklist();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const card = e.target.closest(".check-card");
+    if (card) openModal(+card.dataset.id);
+  });
+
+  els.checklistResults.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.target.closest("[data-toggle-key]") || e.target.closest("[data-jump-phase2]")) return;
+    const card = e.target.closest(".check-card");
+    if (card) {
+      e.preventDefault();
+      openModal(+card.dataset.id);
+    }
+  });
+
+  els.priorityFilters.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-priority]");
+    if (chip) setPriority(chip.dataset.priority);
+  });
 
   els.checklistShowAllBtn.addEventListener("click", () => {
     if (state.q.trim()) {

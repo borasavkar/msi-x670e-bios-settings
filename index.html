@@ -7,7 +7,7 @@
   <meta name="description" content="MSI X670E Gaming Plus WiFi + Ryzen 5 9600X + RX 9070 XT için BIOS güncelleme sonrası hızlı kurulum checklist'i ve aranabilir tüm ayar referansı.">
   <title>MSI X670E BIOS Güncelleme Checklist &amp; Rehberi</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261209-3">
 </head>
 <body>
   <!-- Üst çubuk -->
@@ -23,10 +23,10 @@
 
       <!-- Görünüm seçici (Masaüstünde üst ortada/sağda) -->
       <div class="mode-tabs" id="modeTabs" role="tablist" aria-label="Görünüm modu">
-        <button class="mode-tab is-active" data-mode="checklist" role="tab" aria-selected="true">
-          ⚡ Güncelleme Checklist <span class="tab-pill" id="tabProgressPill">0/21</span>
+        <button type="button" class="mode-tab is-active" data-mode="checklist" role="tab" aria-selected="true">
+          ⚡ Güncelleme Checklist <span class="tab-pill" id="tabProgressPill">0/23</span>
         </button>
-        <button class="mode-tab" data-mode="reference" role="tab" aria-selected="false">
+        <button type="button" class="mode-tab" data-mode="reference" role="tab" aria-selected="false">
           📚 Tüm BIOS Referansı
         </button>
       </div>
@@ -47,19 +47,19 @@
 
     <!-- Checklist görünümü filtreleri -->
     <div class="filters" id="checklistFilters">
-      <button class="chip chip-all is-active" data-cfilter="all">Faz 1: Tümü</button>
-      <button class="chip chip-critical" data-cfilter="remaining"><span class="dot"></span>Sadece Kalanlar</button>
-      <button class="chip chip-change" data-cfilter="change">🔴 Sadece Değiştirilecekler</button>
-      <button class="chip chip-optional" data-cfilter="phase2"><span class="dot"></span>+ Faz 2 İnce Ayar</button>
+      <button type="button" class="chip chip-all is-active" data-cfilter="all"><span class="chip-label">Faz 1: Tümü</span></button>
+      <button type="button" class="chip chip-critical" data-cfilter="remaining"><span class="dot"></span><span class="chip-label">Kalanlar</span></button>
+      <button type="button" class="chip chip-change" data-cfilter="change"><span class="chip-label">🔴 Değiştirilecek</span></button>
+      <button type="button" class="chip chip-optional" data-cfilter="phase2"><span class="dot"></span><span class="chip-label">Faz 2 İnce Ayar</span></button>
     </div>
 
     <!-- Referans görünümü öncelik filtreleri -->
     <div class="filters" id="priorityFilters" hidden>
-      <button class="chip chip-all is-active" data-priority="all">Tümü</button>
-      <button class="chip chip-critical" data-priority="critical"><span class="dot"></span>Değiştir</button>
-      <button class="chip chip-optional" data-priority="optional"><span class="dot"></span>Tercih/Test</button>
-      <button class="chip chip-keep" data-priority="keep"><span class="dot"></span>Koru</button>
-      <button class="chip chip-info" data-priority="info"><span class="dot"></span>Bilgi</button>
+      <button type="button" class="chip chip-all is-active" data-priority="all">Tümü</button>
+      <button type="button" class="chip chip-critical" data-priority="critical"><span class="dot"></span>Değiştir</button>
+      <button type="button" class="chip chip-optional" data-priority="optional"><span class="dot"></span>Tercih/Test</button>
+      <button type="button" class="chip chip-keep" data-priority="keep"><span class="dot"></span>Koru</button>
+      <button type="button" class="chip chip-info" data-priority="info"><span class="dot"></span>Bilgi</button>
     </div>
   </header>
 
@@ -149,6 +149,12 @@
           <div class="guide-grid" id="preGuideBody"></div>
         </details>
 
+        <!-- Checklist aktif filtre bilgisi -->
+        <div class="result-bar" id="checklistResultBar">
+          <span id="checklistFilterStatus"></span>
+          <button type="button" id="checklistFilterReset" class="link-btn" hidden>Filtreyi sıfırla</button>
+        </div>
+
         <!-- Adım Adım Checklist Listesi -->
         <div id="checklistResults" class="results"></div>
 
@@ -222,7 +228,7 @@
 
   <button id="toTop" class="to-top" aria-label="Yukarı çık" hidden>↑</button>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="data.js?v=20261209-3"></script>
+  <script src="app.js?v=20261209-3"></script>
 </body>
 </html>
